@@ -37,6 +37,7 @@ export interface RegisterBusinessPayload {
   enabledModules?: OptionalModule[];
   ownerName: string;
   ownerEmail: string;
+  ownerPhone: string;
   ownerPassword: string;
 }
 

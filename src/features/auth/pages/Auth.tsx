@@ -35,6 +35,7 @@ export const Auth: React.FC = () => {
   const [businessName, setBusinessName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('');
   const [enabledModules, setEnabledModules] = useState<OptionalModule[]>(ALL_OPTIONAL_MODULES);
   const [regSuccess, setRegSuccess] = useState(false);
@@ -98,6 +99,7 @@ export const Auth: React.FC = () => {
         businessName,
         ownerName,
         ownerEmail,
+        ownerPhone,
         ownerPassword,
         enabledModules,
       });
@@ -260,6 +262,11 @@ export const Auth: React.FC = () => {
                         <label className={labelClass}>Your Email</label>
                         <input type="email" required value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} className={inputClass} placeholder="jane@sunrisemedicals.com" />
                       </div>
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Your Phone Number</label>
+                      <input type="tel" required value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} className={inputClass} placeholder="9876543210" />
                     </div>
 
                     <div>

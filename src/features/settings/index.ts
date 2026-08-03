@@ -1,1 +1,1 @@
-export { Settings } from './pages/Settings';
+export { BusinessSettingLayout as Settings } from './business-setting/BusinessSettingLayout';

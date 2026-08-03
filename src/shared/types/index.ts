@@ -71,6 +71,25 @@ export interface Address {
   country?: string;
 }
 
+export interface BankDetails {
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  upiId?: string;
+}
+
+export interface BusinessDocuments {
+  drugLicenseCopyUrl?: string;
+  gstCertificateUrl?: string;
+  pharmacistRegistrationUrl?: string;
+  shopLicenseUrl?: string;
+  qrCodeUrl?: string;
+}
+
+export const INVOICE_TEMPLATE_KEYS = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'thermal-80mm', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact'] as const;
+export type InvoiceTemplateKey = (typeof INVOICE_TEMPLATE_KEYS)[number];
+
 export interface Business {
   _id: string;
   businessName: string;
@@ -82,6 +101,9 @@ export interface Business {
   email?: string;
   logoUrl?: string;
   signatureUrl?: string;
+  bankDetails?: BankDetails;
+  documents?: BusinessDocuments;
+  invoiceTemplateKey?: InvoiceTemplateKey;
   enabledModules: OptionalModule[];
   isFranchise: boolean;
   isActive: boolean;
@@ -142,6 +164,78 @@ export interface PaginatedResult<T> {
   currentPage: number;
   pageLimit: number;
   totalPages: number;
+}
+
+// Business Settings: Tax Rate catalog — additive/reference-only, not wired
+// into medicine.gstPercent or invoice calculation (see modules/tax on backend).
+export const TaxClass = {
+  GST: 'GST',
+  IGST: 'IGST',
+  VAT: 'VAT',
+  CESS: 'CESS',
+  CUSTOM: 'CUSTOM',
+  EXEMPT: 'EXEMPT',
+} as const;
+export type TaxClass = (typeof TaxClass)[keyof typeof TaxClass];
+
+export const TaxType = {
+  INCLUSIVE: 'INCLUSIVE',
+  EXCLUSIVE: 'EXCLUSIVE',
+} as const;
+export type TaxType = (typeof TaxType)[keyof typeof TaxType];
+
+export const TaxApplicableTo = {
+  ALL: 'ALL',
+  SALE_INVOICE: 'SALE_INVOICE',
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+  INVENTORY: 'INVENTORY',
+} as const;
+export type TaxApplicableTo = (typeof TaxApplicableTo)[keyof typeof TaxApplicableTo];
+
+export interface TaxComponent {
+  name: string;
+  rate: number;
+}
+
+export interface TaxRate {
+  _id: string;
+  businessId: string;
+  name: string;
+  code: string;
+  description?: string;
+  taxClass: TaxClass;
+  taxType: TaxType;
+  rate: number;
+  components: TaxComponent[];
+  hsnCode?: string;
+  sacCode?: string;
+  isDefault: boolean;
+  isActive: boolean;
+  appliesTo: TaxApplicableTo[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Business Settings: Terms & Conditions library.
+export const TermsType = {
+  GENERAL: 'GENERAL',
+  SALE: 'SALE',
+  QUOTATION: 'QUOTATION',
+  CUSTOM: 'CUSTOM',
+} as const;
+export type TermsType = (typeof TermsType)[keyof typeof TermsType];
+
+export interface Terms {
+  _id: string;
+  businessId: string;
+  title: string;
+  type: TermsType;
+  content: string;
+  version: number;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // Drug schedule classification — Drugs & Cosmetics Rules (India), FR-2.4.

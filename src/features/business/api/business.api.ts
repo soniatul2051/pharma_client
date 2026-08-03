@@ -17,3 +17,9 @@ export const uploadBusinessSignature = (id: string, file: File) => {
   form.append('file', file);
   return unwrap<Business>(apiClient.patch(`/businesses/${id}/signature`, form));
 };
+
+export const uploadBusinessDocument = (id: string, key: string, file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return unwrap<Business>(apiClient.patch(`/businesses/${id}/documents/${key}`, form));
+};
