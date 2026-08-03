@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Users, Receipt } from 'lucide-react';
+import { Plus, Users, Receipt, Eye, Pencil } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
 import type { Customer } from '@/shared/types';
 import * as customerApi from '../api/customer.api';
 import { CustomerFormDrawer } from './CustomerFormDrawer';
@@ -64,15 +65,62 @@ export const Customers: React.FC = () => {
       key: 'actions',
       header: '',
       render: (c) => (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setFormCustomer(c);
-          }}
-          className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-        >
-          Edit
-        </button>
+        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => setLedgerFor(c)}
+            title="View"
+            className="p-1.5 rounded-md border transition hover:opacity-85"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--body)' }}
+          >
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+          <RowActionsMenu
+            actions={[
+              { label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormCustomer(c) },
+            ]}
+          />
+        </div>
+      ),
+    },
+  ];
+
+  const duesColumns: Column<Customer>[] = [
+    {
+      key: 'name',
+      header: 'Customer',
+      render: (c) => (
+        <div>
+          <div className="font-semibold text-slate-800">{c.name}</div>
+          <div className="text-[11px] text-slate-400">{c.customerId}</div>
+        </div>
+      ),
+    },
+    { key: 'phone', header: 'Phone', render: (c) => c.phone },
+    {
+      key: 'due',
+      header: 'Outstanding Due',
+      render: (c) => <Badge tone="rose">{currency(c.outstandingDue)}</Badge>,
+    },
+    { key: 'orders', header: 'Total Orders', render: (c) => c.totalOrders },
+    {
+      key: 'actions',
+      header: '',
+      render: (c) => (
+        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => setLedgerFor(c)}
+            title="View"
+            className="p-1.5 rounded-md border transition hover:opacity-85"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--body)' }}
+          >
+            <Eye className="w-3.5 h-3.5" />
+          </button>
+          <RowActionsMenu
+            actions={[
+              { label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormCustomer(c) },
+            ]}
+          />
+        </div>
       ),
     },
   ];
@@ -139,40 +187,15 @@ export const Customers: React.FC = () => {
       )}
 
       {tab === 'dues' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200">
-                  {['Customer', 'Phone', 'Outstanding Due', 'Total Orders'].map((h) => (
-                    <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {duesLoading ? (
-                  <tr><td colSpan={4} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
-                ) : !dues || dues.length === 0 ? (
-                  <tr><td colSpan={4} className="px-4 py-10 text-center text-xs text-slate-400">No customers currently owe anything.</td></tr>
-                ) : (
-                  dues.map((c) => (
-                    <tr key={c._id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => setLedgerFor(c)}>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-800">{c.name}</div>
-                        <div className="text-[11px] text-slate-400">{c.customerId}</div>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">{c.phone}</td>
-                      <td className="px-4 py-3"><Badge tone="rose">{currency(c.outstandingDue)}</Badge></td>
-                      <td className="px-4 py-3 text-slate-600">{c.totalOrders}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={duesColumns}
+          data={dues ?? []}
+          rowKey={(c) => c._id}
+          loading={duesLoading}
+          emptyTitle="No dues"
+          emptyMessage="No customers currently owe anything."
+          onRowClick={(c) => setLedgerFor(c)}
+        />
       )}
 
       {formCustomer !== undefined && (

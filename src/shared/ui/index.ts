@@ -13,3 +13,4 @@ export * from './SearchInput';
 export * from './Pagination';
 export * from './KpiCard';
 export * from './ToastContainer';
+export * from './RowActionsMenu';
