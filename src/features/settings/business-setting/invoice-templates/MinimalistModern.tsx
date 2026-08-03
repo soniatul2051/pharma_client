@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const TEAL = '#14b8a6';
 
@@ -79,9 +81,13 @@ export default function MinimalistModern({ data }: { data: SampleInvoice }) {
       </div>
       <div style={{ marginTop: 14, fontSize: 11.5, color: '#999', textAlign: 'right' }}>{data.amountInWords}</div>
 
-      <div style={{ marginTop: 50, paddingTop: 20, borderTop: '1px solid #eee', display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#999' }}>
-        <div style={{ maxWidth: 380 }}>{data.terms}</div>
-        <div style={{ textAlign: 'right' }}>Computer-generated invoice — no signature required</div>
+      <div style={{ marginTop: 50, paddingTop: 20, borderTop: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: 10.5, color: '#999' }}>
+        <div style={{ maxWidth: 220 }}>
+          {data.terms}
+          <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor="#bbb" valueColor="#777" /></div>
+        </div>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} fgColor="#111" labelColor="#aaa" />
+        <div style={{ textAlign: 'right', maxWidth: 140 }}>Computer-generated invoice — no signature required</div>
       </div>
     </div>
   );

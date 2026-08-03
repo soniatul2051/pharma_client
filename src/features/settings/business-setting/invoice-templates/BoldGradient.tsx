@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const GRADIENT = 'linear-gradient(120deg, #6a11cb 0%, #2575fc 100%)';
 
@@ -80,9 +82,13 @@ export default function BoldGradient({ data }: { data: SampleInvoice }) {
         </div>
         <div style={{ textAlign: 'right', marginTop: 10, fontSize: 11.5, color: '#9297a8' }}>{data.amountInWords}</div>
 
-        <div style={{ marginTop: 30, padding: '18px 0', borderTop: '1px solid #eee', display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#9297a8' }}>
-          <div>{data.terms}</div>
-          <div>Thank you for choosing us — get well soon!</div>
+        <div style={{ marginTop: 30, padding: '18px 0', borderTop: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: 10.5, color: '#9297a8' }}>
+          <div style={{ maxWidth: 220 }}>
+            {data.terms}
+            <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor="#6a11cb" valueColor="#9297a8" /></div>
+          </div>
+          <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} fgColor="#2575fc" labelColor="#9297a8" />
+          <div style={{ maxWidth: 140, textAlign: 'right' }}>Thank you for choosing us — get well soon!</div>
         </div>
       </div>
     </div>

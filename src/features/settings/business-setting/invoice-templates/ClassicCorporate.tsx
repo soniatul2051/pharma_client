@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const NAVY = '#0b3d66';
 
@@ -89,8 +91,12 @@ export default function ClassicCorporate({ data }: { data: SampleInvoice }) {
       </div>
       <div style={{ padding: '0 34px 10px', fontSize: 12, fontStyle: 'italic', color: '#444' }}>Amount in Words: {data.amountInWords}</div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', padding: '22px 34px 30px', borderTop: '1px dashed #ccc', marginTop: 10, fontSize: 10.5, color: '#666' }}>
-        <div style={{ maxWidth: 380 }}><strong>Terms:</strong> {data.terms}<br /><br />This is a computer-generated invoice.</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', padding: '22px 34px 30px', borderTop: '1px dashed #ccc', marginTop: 10, fontSize: 10.5, color: '#666' }}>
+        <div style={{ maxWidth: 240 }}>
+          <strong>Terms:</strong> {data.terms}
+          <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor="#8892a0" valueColor="#444" /></div>
+        </div>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} />
         <div style={{ textAlign: 'center' }}>
           <div>For {b.name}</div>
           <div style={{ marginTop: 34, borderTop: '1px solid #999', paddingTop: 4, width: 140 }}>Authorized Signatory</div>

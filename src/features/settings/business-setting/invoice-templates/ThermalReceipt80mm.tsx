@@ -1,4 +1,6 @@
 import type { SampleInvoice } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const dash = { borderTop: '1px dashed #000', margin: '6px 0' };
 const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between' };
@@ -60,6 +62,14 @@ export default function ThermalReceipt80mm({ data }: { data: SampleInvoice }) {
         <span>TOTAL</span><span>Rs.{data.grandTotal.toFixed(2)}</span>
       </div>
       <div style={{ fontSize: 9.5, textAlign: 'center', marginTop: 4 }}>Rupees {data.amountInWords.replace(' Only', '')} Only</div>
+
+      <div style={dash} />
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} size={70} labelColor="#333" />
+      </div>
+      <div style={{ textAlign: 'center', marginTop: 6 }}>
+        <InvoiceBankDetails business={b} labelColor="#555" valueColor="#000" fontSize={9} />
+      </div>
 
       <div style={dash} />
       <div style={{ textAlign: 'center', marginTop: 10, fontSize: 10 }}>

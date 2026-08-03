@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const INK = '#20303f';
 const ACCENT = '#0e5f8a';
@@ -82,8 +84,12 @@ export default function A4LandscapeWholesale({ data }: { data: SampleInvoice }) 
         </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24, paddingTop: 14, borderTop: `1px solid ${LINE}`, fontSize: 10.5 }}>
-        <div>Amount in words: {data.amountInWords}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 24, paddingTop: 14, borderTop: `1px solid ${LINE}`, fontSize: 10.5 }}>
+        <div style={{ maxWidth: 400 }}>
+          Amount in words: {data.amountInWords}
+          <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor={ACCENT} valueColor="#556" /></div>
+        </div>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} fgColor={ACCENT} labelColor="#7c8b98" />
         <div style={{ textAlign: 'center' }}>
           <div>For {b.name}</div>
           <div style={{ marginTop: 28, borderTop: `1px solid ${INK}`, paddingTop: 4, width: 160 }}>Authorized Signatory</div>

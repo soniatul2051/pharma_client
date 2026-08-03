@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const GOLD = '#8a6d3b';
 
@@ -78,8 +80,12 @@ export default function ElegantLetterhead({ data }: { data: SampleInvoice }) {
       </div>
       <div style={{ marginTop: 12, fontSize: 12, fontStyle: 'italic', color: '#6b5a38', textAlign: 'center' }}>{data.amountInWords}</div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 34, paddingTop: 16, borderTop: '1px solid #c9bfa5', fontSize: 10.5, color: '#7a6b4d' }}>
-        <div style={{ maxWidth: 380 }}>{data.terms}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: 34, paddingTop: 16, borderTop: '1px solid #c9bfa5', fontSize: 10.5, color: '#7a6b4d' }}>
+        <div style={{ maxWidth: 220 }}>
+          {data.terms}
+          <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor={GOLD} valueColor="#7a6b4d" /></div>
+        </div>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} fgColor="#4a3c22" labelColor="#7a6b4d" />
         <div style={{ textAlign: 'center' }}>
           <div>For {b.name}</div>
           <div style={{ marginTop: 36, borderTop: `1px solid ${GOLD}`, paddingTop: 4, width: 150, fontVariant: 'small-caps' }}>Authorised Signatory</div>

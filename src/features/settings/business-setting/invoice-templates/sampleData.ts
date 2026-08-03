@@ -28,6 +28,11 @@ export interface SampleInvoice {
     gstin: string;
     drugLicenseRetail: string;
     drugLicenseWholesale: string;
+    upiId: string;
+    bankName: string;
+    accountHolderName: string;
+    accountNumber: string;
+    ifscCode: string;
   };
   customer: {
     name: string;
@@ -63,6 +68,11 @@ export const SAMPLE_INVOICE: SampleInvoice = {
     gstin: '09ABCDE1234F1Z5',
     drugLicenseRetail: 'UP-LU-2024-00123',
     drugLicenseWholesale: 'UP-LU-2024-00124',
+    upiId: 'sunrisemedical@hdfcbank',
+    bankName: 'HDFC Bank, Gandhi Road Branch',
+    accountHolderName: 'Sunrise Medical & General Store',
+    accountNumber: '50200012345678',
+    ifscCode: 'HDFC0001234',
   },
   customer: {
     name: 'Anita Verma',

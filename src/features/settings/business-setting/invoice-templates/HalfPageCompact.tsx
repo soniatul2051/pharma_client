@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const INK = '#242424';
 const LINE = '#ddd';
@@ -50,7 +52,8 @@ export default function HalfPageCompact({ data }: { data: SampleInvoice }) {
         </tbody>
       </table>
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 20, alignItems: 'center', marginTop: 6 }}>
+        <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} size={58} labelColor="#777" />
         <div style={{ width: 230, fontSize: 10.5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Subtotal</span><span>{r(data.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Discount</span><span>-{r(data.discountAmount)}</span></div>
@@ -62,8 +65,9 @@ export default function HalfPageCompact({ data }: { data: SampleInvoice }) {
         </div>
       </div>
 
-      <div style={{ fontSize: 9, color: '#777', marginTop: 8, borderTop: `1px dashed ${LINE}`, paddingTop: 6 }}>
-        {data.terms}
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 9, color: '#777', marginTop: 8, borderTop: `1px dashed ${LINE}`, paddingTop: 6 }}>
+        <div style={{ maxWidth: 420 }}>{data.terms}</div>
+        <InvoiceBankDetails business={b} labelColor="#999" valueColor="#555" fontSize={9} />
       </div>
     </div>
   );

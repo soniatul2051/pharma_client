@@ -1,5 +1,7 @@
 import type { SampleInvoice } from './sampleData';
 import { r } from './sampleData';
+import { InvoiceQr } from './InvoiceQr';
+import { InvoiceBankDetails } from './InvoiceBankDetails';
 
 const GREEN = '#0f7a5c';
 
@@ -87,8 +89,12 @@ export default function PharmaMedicalGreen({ data }: { data: SampleInvoice }) {
         </div>
         <div style={{ marginTop: 10, fontSize: 12, color: '#567', fontStyle: 'italic' }}>Amount in words: {data.amountInWords}</div>
 
-        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px dashed #cde5da', display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#6b8579' }}>
-          <div style={{ maxWidth: 380 }}><b>RX</b> = Prescription item, sold against valid prescription. {data.terms}</div>
+        <div style={{ marginTop: 24, paddingTop: 16, borderTop: '1px dashed #cde5da', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: 10.5, color: '#6b8579' }}>
+          <div style={{ maxWidth: 240 }}>
+            <b>RX</b> = Prescription item, sold against valid prescription. {data.terms}
+            <div style={{ marginTop: 10 }}><InvoiceBankDetails business={b} labelColor="#0f7a5c" valueColor="#6b8579" /></div>
+          </div>
+          <InvoiceQr upiId={b.upiId} payeeName={b.name} amount={data.grandTotal} invNo={data.invNo} fgColor={GREEN} labelColor="#6b8579" />
           <div style={{ textAlign: 'center' }}>
             <div>For {b.name}</div>
             <div style={{ marginTop: 30, borderTop: '1px solid #9ab', paddingTop: 4, width: 140 }}>Authorized Signatory</div>
