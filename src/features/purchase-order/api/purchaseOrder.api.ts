@@ -1,0 +1,47 @@
+import { apiClient, unwrap } from '@/shared/lib/apiClient';
+import type { PurchaseOrder, PurchaseOrderStatus, StockEntry, PaginatedResult } from '@/shared/types';
+
+export const listPurchaseOrders = (params: { status?: PurchaseOrderStatus; branchId?: string; page?: number; limit?: number }) =>
+  unwrap<PaginatedResult<PurchaseOrder>>(apiClient.get('/purchase-orders', { params }));
+
+export const getPurchaseOrder = (id: string) => unwrap<PurchaseOrder>(apiClient.get(`/purchase-orders/${id}`));
+
+export const listStockEntriesForPO = (id: string) => unwrap<StockEntry[]>(apiClient.get(`/purchase-orders/${id}/stock-entries`));
+
+export interface CreatePurchaseOrderInput {
+  branchId: string;
+  supplierId: string;
+  items: { medicineId: string; quantity: number; rate: number }[];
+  expectedDate?: string;
+  notes?: string;
+}
+
+export const createPurchaseOrder = (payload: CreatePurchaseOrderInput) =>
+  unwrap<PurchaseOrder>(apiClient.post('/purchase-orders', payload));
+
+export interface GoodsReceivedInput {
+  purchaseOrderId?: string;
+  branchId: string;
+  supplierId: string;
+  medicineId: string;
+  batchNo: string;
+  expiryDate: string;
+  quantity: number;
+  purchasePrice: number;
+  sellingPrice: number;
+}
+
+export const goodsReceivedNote = (payload: GoodsReceivedInput) =>
+  unwrap<StockEntry>(apiClient.post('/purchase-orders/goods-received', payload));
+
+export interface PurchaseReturnInput {
+  batchId: string;
+  quantity: number;
+  reason: string;
+}
+
+export const purchaseReturn = (payload: PurchaseReturnInput) =>
+  unwrap<StockEntry>(apiClient.post('/purchase-orders/returns', payload));
+
+export const listPurchaseReturns = (params: { supplierId?: string; branchId?: string } = {}) =>
+  unwrap<StockEntry[]>(apiClient.get('/purchase-orders/returns', { params }));

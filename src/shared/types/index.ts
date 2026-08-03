@@ -1,0 +1,799 @@
+// Mirrors backend/src/constants/index.ts — keep these string values in sync
+// with the backend enums, since the API validates/returns these exact strings.
+// Plain `enum` isn't usable here (erasableSyntaxOnly in tsconfig.app.json
+// forbids it, since real enums emit runtime code) — `as const` objects give
+// the same `Role.OWNER` call-site ergonomics while staying type-erasable.
+
+export const Role = {
+  OWNER: 'owner',
+  ADMIN: 'admin',
+  PHARMACIST: 'pharmacist',
+  INVENTORY_MANAGER: 'inventory_manager',
+  ACCOUNTANT: 'accountant',
+  SUPER_ADMIN: 'super_admin',
+  HR_MANAGER: 'hr_manager',
+  MARKETING: 'marketing',
+  FIELD_REP: 'field_rep',
+} as const;
+export type Role = (typeof Role)[keyof typeof Role];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  [Role.OWNER]: 'Owner',
+  [Role.ADMIN]: 'Admin',
+  [Role.PHARMACIST]: 'Pharmacist',
+  [Role.INVENTORY_MANAGER]: 'Inventory Manager',
+  [Role.ACCOUNTANT]: 'Accountant',
+  [Role.SUPER_ADMIN]: 'Super Admin',
+  [Role.HR_MANAGER]: 'HR Manager',
+  [Role.MARKETING]: 'Marketing',
+  [Role.FIELD_REP]: 'Field Rep',
+};
+
+// Optional add-on modules a business can toggle at signup/Settings — mirrors
+// backend/src/constants/index.ts OptionalModule. Core modules (billing,
+// inventory, customers, purchasing, compliance, reports) are never listed
+// here since they're always on.
+export const OptionalModule = {
+  PRESCRIPTIONS: 'prescriptions',
+  CRM: 'crm',
+  INSURANCE: 'insurance',
+  HR: 'hr',
+  ASSETS_COLD_CHAIN: 'assetsColdChain',
+  ONLINE_STORE_SFA: 'onlineStoreSfa',
+  STOCK_TRANSFERS: 'stockTransfers',
+} as const;
+export type OptionalModule = (typeof OptionalModule)[keyof typeof OptionalModule];
+
+export interface OptionalModuleMeta {
+  key: OptionalModule;
+  label: string;
+  description: string;
+}
+
+export const OPTIONAL_MODULE_CATALOG: OptionalModuleMeta[] = [
+  { key: OptionalModule.PRESCRIPTIONS, label: 'E-Prescription & Patient Safety', description: 'Doctor directory, prescription uploads, allergy/interaction checks at billing.' },
+  { key: OptionalModule.CRM, label: 'CRM & Marketing', description: 'Loyalty points, campaigns, referrals, customer feedback.' },
+  { key: OptionalModule.INSURANCE, label: 'Insurance & TPA Claims', description: 'Co-payment calculation and claim submission tracking.' },
+  { key: OptionalModule.HR, label: 'HR & Payroll', description: 'Attendance, shifts, leave requests, payroll runs.' },
+  { key: OptionalModule.ASSETS_COLD_CHAIN, label: 'Asset & Cold-Chain', description: 'Equipment register and temperature-sensor tracking for vaccines/insulin.' },
+  { key: OptionalModule.ONLINE_STORE_SFA, label: 'Online Store & Field Sales', description: 'Customer online ordering and field-rep visit logging.' },
+  { key: OptionalModule.STOCK_TRANSFERS, label: 'Inter-Branch Stock Transfers', description: 'Only relevant once you operate more than one branch.' },
+];
+
+export const ALL_OPTIONAL_MODULES: OptionalModule[] = OPTIONAL_MODULE_CATALOG.map((m) => m.key);
+
+export interface Address {
+  addressLine?: string;
+  city?: string;
+  state?: string;
+  stateCode?: string;
+  pinCode?: string;
+  country?: string;
+}
+
+export interface Business {
+  _id: string;
+  businessName: string;
+  gstin?: string;
+  drugLicenseNo?: string;
+  drugLicenseExpiry?: string;
+  address?: Address;
+  phone?: string;
+  email?: string;
+  logoUrl?: string;
+  signatureUrl?: string;
+  enabledModules: OptionalModule[];
+  isFranchise: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const BranchType = {
+  RETAIL: 'retail',
+  WAREHOUSE: 'warehouse',
+  FRANCHISE: 'franchise',
+} as const;
+export type BranchType = (typeof BranchType)[keyof typeof BranchType];
+
+export interface Branch {
+  _id: string;
+  businessId: string;
+  name: string;
+  type: BranchType;
+  gstin?: string;
+  drugLicenseNo?: string;
+  drugLicenseExpiry?: string;
+  shopLicenseExpiry?: string;
+  address?: Address;
+  phone?: string;
+  logoUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthenticatedUser {
+  _id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  role: Role;
+  businessId: string;
+  branchIds: string[];
+  activeBranchId?: string;
+  isActive: boolean;
+}
+
+export interface User extends AuthenticatedUser {
+  profileImage?: string;
+  twoFactorEnabled: boolean;
+  lastLoginAt?: string;
+  joiningDate?: string;
+  salaryStructure?: { basic: number; hra: number; allowances: number; deductions: number };
+  leaveBalance?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedResult<T> {
+  docs: T[];
+  total: number;
+  currentPage: number;
+  pageLimit: number;
+  totalPages: number;
+}
+
+// Drug schedule classification — Drugs & Cosmetics Rules (India), FR-2.4.
+export const ScheduleType = {
+  OTC: 'OTC',
+  H: 'H',
+  H1: 'H1',
+  X: 'X',
+  NARCOTIC: 'NARCOTIC',
+} as const;
+export type ScheduleType = (typeof ScheduleType)[keyof typeof ScheduleType];
+
+export const SCHEDULE_LABELS: Record<ScheduleType, string> = {
+  [ScheduleType.OTC]: 'OTC',
+  [ScheduleType.H]: 'Schedule H',
+  [ScheduleType.H1]: 'Schedule H1',
+  [ScheduleType.X]: 'Schedule X',
+  [ScheduleType.NARCOTIC]: 'Narcotic',
+};
+
+export interface Medicine {
+  _id: string;
+  businessId: string;
+  medicineId?: string;
+  name: string;
+  genericName?: string;
+  manufacturer?: string;
+  category?: string;
+  unit: string;
+  hsnCode?: string;
+  gstPercent: number;
+  scheduleType: ScheduleType;
+  isColdChain: boolean;
+  coldChainMinTemp?: number;
+  coldChainMaxTemp?: number;
+  lowStockThreshold: number;
+  expiryAlertDays: number;
+  rackLocation?: string;
+  barcode?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Batch {
+  _id: string;
+  businessId: string;
+  medicineId: string;
+  branchId: string;
+  batchNo: string;
+  expiryDate: string;
+  purchasePrice: number;
+  sellingPrice: number;
+  quantity: number;
+  rackLocation?: string;
+  isTemperatureExcursion: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const StockAdjustmentType = {
+  DAMAGE: 'damage',
+  BREAKAGE: 'breakage',
+  WRITE_OFF: 'write_off',
+  THEFT: 'theft',
+  RECOUNT: 'recount',
+} as const;
+export type StockAdjustmentType = (typeof StockAdjustmentType)[keyof typeof StockAdjustmentType];
+
+export interface ExpiringBatch extends Omit<Batch, 'medicineId' | 'branchId'> {
+  medicineId: { _id: string; name: string; genericName?: string; expiryAlertDays: number };
+  branchId: { _id: string; name: string };
+}
+
+export interface LowStockItem {
+  medicine: { _id: string; name: string; genericName?: string; lowStockThreshold: number; unit: string };
+  branchId: string;
+  totalQuantity: number;
+}
+
+export interface InsurancePolicy {
+  policyNo?: string;
+  insurerName?: string;
+  tpaName?: string;
+  coveragePercent?: number;
+}
+
+export interface Customer {
+  _id: string;
+  businessId: string;
+  customerId?: string;
+  name: string;
+  phone: string;
+  email?: string;
+  address?: Address;
+  doctorId?: string;
+  dob?: string;
+  anniversaryDate?: string;
+  loyaltyPoints: number;
+  outstandingDue: number;
+  totalOrders: number;
+  totalSpent: number;
+  tags: string[];
+  referredBy?: string;
+  insurancePolicy?: InsurancePolicy;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const PaymentMode = {
+  CASH: 'cash',
+  UPI: 'upi',
+  CARD: 'card',
+  CREDIT: 'credit',
+  WALLET: 'wallet',
+} as const;
+export type PaymentMode = (typeof PaymentMode)[keyof typeof PaymentMode];
+
+export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
+  [PaymentMode.CASH]: 'Cash',
+  [PaymentMode.UPI]: 'UPI',
+  [PaymentMode.CARD]: 'Card',
+  [PaymentMode.CREDIT]: 'Credit',
+  [PaymentMode.WALLET]: 'Wallet',
+};
+
+export const InvoiceStatus = {
+  PAID: 'paid',
+  PARTIAL: 'partial',
+  UNPAID: 'unpaid',
+  CANCELLED: 'cancelled',
+} as const;
+export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
+
+export interface PaymentSplit {
+  mode: PaymentMode;
+  amount: number;
+}
+
+export interface InvoiceItem {
+  medicineId: string;
+  medicineName: string;
+  batchId: string;
+  batchNo: string;
+  quantity: number;
+  rate: number;
+  costPrice: number;
+  discountPct: number;
+  gstPercent: number;
+  taxableValue: number;
+  cgstAmount: number;
+  sgstAmount: number;
+  igstAmount: number;
+  lineTotal: number;
+}
+
+export interface Invoice {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  invNo?: string;
+  customerId?: string;
+  items: InvoiceItem[];
+  subtotal: number;
+  discountAmount: number;
+  cgstTotal: number;
+  sgstTotal: number;
+  igstTotal: number;
+  grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  paymentSplits: PaymentSplit[];
+  loyaltyPointsRedeemed: number;
+  loyaltyDiscount: number;
+  loyaltyPointsEarned: number;
+  isInterState: boolean;
+  status: InvoiceStatus;
+  prescriptionRef?: string;
+  irn?: string;
+  qrCode?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SalesReturnItem {
+  medicineId: string;
+  batchId: string;
+  quantity: number;
+  refundAmount: number;
+}
+
+export interface SalesReturn {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  invoiceId: string;
+  customerId?: string;
+  items: SalesReturnItem[];
+  totalRefund: number;
+  appliedToDue: number;
+  cashRefund: number;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export const StockTransferStatus = {
+  REQUESTED: 'requested',
+  APPROVED: 'approved',
+  DISPATCHED: 'dispatched',
+  RECEIVED: 'received',
+  REJECTED: 'rejected',
+} as const;
+export type StockTransferStatus = (typeof StockTransferStatus)[keyof typeof StockTransferStatus];
+
+export interface StockTransferItem {
+  medicineId: string;
+  batchId: string;
+  quantity: number;
+}
+
+export interface StockTransfer {
+  _id: string;
+  businessId: string;
+  transferNo?: string;
+  fromBranchId: string;
+  toBranchId: string;
+  items: StockTransferItem[];
+  status: StockTransferStatus;
+  notes?: string;
+  requestedBy: string;
+  approvedBy?: string;
+  dispatchedAt?: string;
+  receivedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ExpenseCategory = {
+  RENT: 'rent',
+  SALARIES: 'salaries',
+  UTILITIES: 'utilities',
+  MAINTENANCE: 'maintenance',
+  MARKETING: 'marketing',
+  TRANSPORT: 'transport',
+  MISC: 'misc',
+} as const;
+export type ExpenseCategory = (typeof ExpenseCategory)[keyof typeof ExpenseCategory];
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  [ExpenseCategory.RENT]: 'Rent',
+  [ExpenseCategory.SALARIES]: 'Salaries',
+  [ExpenseCategory.UTILITIES]: 'Utilities',
+  [ExpenseCategory.MAINTENANCE]: 'Maintenance',
+  [ExpenseCategory.MARKETING]: 'Marketing',
+  [ExpenseCategory.TRANSPORT]: 'Transport',
+  [ExpenseCategory.MISC]: 'Miscellaneous',
+};
+
+export interface Expense {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  date: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export const NotificationChannel = {
+  SMS: 'sms',
+  WHATSAPP: 'whatsapp',
+  EMAIL: 'email',
+} as const;
+export type NotificationChannel = (typeof NotificationChannel)[keyof typeof NotificationChannel];
+
+export const CampaignStatus = {
+  DRAFT: 'draft',
+  SENT: 'sent',
+  FAILED: 'failed',
+} as const;
+export type CampaignStatus = (typeof CampaignStatus)[keyof typeof CampaignStatus];
+
+export interface CampaignSegmentFilter {
+  minSpend?: number;
+  minOrders?: number;
+  tag?: string;
+}
+
+export interface Campaign {
+  _id: string;
+  businessId: string;
+  name: string;
+  channel: NotificationChannel;
+  message: string;
+  segmentFilter: CampaignSegmentFilter;
+  status: CampaignStatus;
+  deliveryStats: { sent: number; failed: number; total: number };
+  sentAt?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface Feedback {
+  _id: string;
+  businessId: string;
+  customerId: string | { _id: string; name: string; phone: string };
+  invoiceId?: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export const ClaimStatus = {
+  SUBMITTED: 'submitted',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  PAID: 'paid',
+} as const;
+export type ClaimStatus = (typeof ClaimStatus)[keyof typeof ClaimStatus];
+
+export interface InsuranceClaim {
+  _id: string;
+  businessId: string;
+  customerId: string | { _id: string; name: string; phone: string };
+  invoiceId: string;
+  policyNo: string;
+  tpaName?: string;
+  insurerName?: string;
+  billAmount: number;
+  copayAmount: number;
+  claimAmount: number;
+  status: ClaimStatus;
+  statusNote?: string;
+  submittedAt: string;
+  resolvedAt?: string;
+  createdBy: string;
+}
+
+export const AttendanceSource = {
+  MANUAL: 'manual',
+  BIOMETRIC: 'biometric',
+  POS: 'pos',
+} as const;
+export type AttendanceSource = (typeof AttendanceSource)[keyof typeof AttendanceSource];
+
+export interface Attendance {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  employeeId: string | { _id: string; name: string; role: string };
+  date: string;
+  checkIn?: string;
+  checkOut?: string;
+  source: AttendanceSource;
+  createdAt: string;
+}
+
+export interface Shift {
+  _id: string;
+  businessId: string;
+  employeeId: string;
+  branchId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+}
+
+export const LeaveStatus = {
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+} as const;
+export type LeaveStatus = (typeof LeaveStatus)[keyof typeof LeaveStatus];
+
+export interface LeaveRequest {
+  _id: string;
+  businessId: string;
+  employeeId: string | { _id: string; name: string; role: string };
+  fromDate: string;
+  toDate: string;
+  days: number;
+  reason?: string;
+  status: LeaveStatus;
+  approvedBy?: string;
+  createdAt: string;
+}
+
+export interface PayrollRun {
+  _id: string;
+  businessId: string;
+  employeeId: string | { _id: string; name: string; role: string };
+  month: string;
+  basic: number;
+  hra: number;
+  allowances: number;
+  deductions: number;
+  leaveDeduction: number;
+  grossPay: number;
+  netPay: number;
+  generatedAt: string;
+}
+
+export interface Asset {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  name: string;
+  type: string;
+  purchaseDate?: string;
+  warrantyExpiry?: string;
+  maintenanceSchedule?: string;
+  nextMaintenanceDate?: string;
+  isColdChainUnit: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ColdChainLog {
+  _id: string;
+  businessId: string;
+  assetId?: string;
+  batchId: string;
+  medicineId: string | { _id: string; name: string };
+  temperature: number;
+  withinRange: boolean;
+  timestamp: string;
+}
+
+export const OnlineOrderStatus = {
+  PLACED: 'placed',
+  PACKED: 'packed',
+  OUT_FOR_DELIVERY: 'out_for_delivery',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled',
+} as const;
+export type OnlineOrderStatus = (typeof OnlineOrderStatus)[keyof typeof OnlineOrderStatus];
+
+export const OnlineOrderSource = {
+  ONLINE_STORE: 'online_store',
+  SFA: 'sfa',
+} as const;
+export type OnlineOrderSource = (typeof OnlineOrderSource)[keyof typeof OnlineOrderSource];
+
+export interface OnlineOrderItem {
+  medicineId: string;
+  quantity: number;
+}
+
+export interface OnlineOrder {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  customerId: string | { _id: string; name: string; phone: string };
+  items: OnlineOrderItem[];
+  prescriptionFileUrl?: string;
+  deliveryAddress?: string;
+  deliveryPartnerId?: string;
+  source: OnlineOrderSource;
+  capturedBy?: string;
+  status: OnlineOrderStatus;
+  fulfilledInvoiceId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const VisitType = {
+  DOCTOR: 'doctor',
+  RETAILER: 'retailer',
+} as const;
+export type VisitType = (typeof VisitType)[keyof typeof VisitType];
+
+export interface SfaVisit {
+  _id: string;
+  businessId: string;
+  fieldRepId: string | { _id: string; name: string };
+  visitType: VisitType;
+  contactName: string;
+  doctorId?: string;
+  notes?: string;
+  latitude?: number;
+  longitude?: number;
+  visitedAt: string;
+}
+
+export const TicketCategory = {
+  TECHNICAL: 'technical',
+  DATA_CORRECTION: 'data_correction',
+  BILLING: 'billing',
+  OTHER: 'other',
+} as const;
+export type TicketCategory = (typeof TicketCategory)[keyof typeof TicketCategory];
+
+export const TicketStatus = {
+  OPEN: 'open',
+  IN_PROGRESS: 'in_progress',
+  RESOLVED: 'resolved',
+  CLOSED: 'closed',
+} as const;
+export type TicketStatus = (typeof TicketStatus)[keyof typeof TicketStatus];
+
+export interface SupportTicket {
+  _id: string;
+  businessId: string;
+  raisedBy: string | { _id: string; name: string; role: string };
+  category: TicketCategory;
+  description: string;
+  status: TicketStatus;
+  assignedTo?: string | { _id: string; name: string; role: string };
+  resolutionNote?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SystemConfig {
+  businessId: string;
+  gstRateOptions: number[];
+  defaultLowStockThreshold: number;
+  defaultExpiryAlertDays: number;
+  notificationTemplates: {
+    lowStock?: string;
+    expiry?: string;
+    paymentReminder?: string;
+    birthdayGreeting?: string;
+  };
+  backupRetentionDays: number;
+  updatedAt: string;
+}
+
+export interface Doctor {
+  _id: string;
+  businessId: string;
+  name: string;
+  registrationNo?: string;
+  specialty?: string;
+  hospitalAffiliation?: string;
+  phone?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Prescription {
+  _id: string;
+  businessId: string;
+  customerId: string | { _id: string; name: string; phone: string };
+  doctorId?: string | { _id: string; name: string; specialty?: string };
+  fileUrl: string;
+  linkedInvoiceId?: string;
+  refillDueDate?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface PatientHistory {
+  customerId: string;
+  knownAllergies: string[];
+  chronicConditions: string[];
+  currentMedications: string[];
+}
+
+export interface InteractionFlag {
+  medicineId: string;
+  medicineName: string;
+  reasons: string[];
+}
+
+export interface Supplier {
+  _id: string;
+  businessId: string;
+  supplierId?: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  gstin?: string;
+  address?: { addressLine?: string; city?: string; state?: string; pinCode?: string };
+  paymentTermsDays: number;
+  ratingScore: number;
+  payableBalance: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const PurchaseOrderStatus = {
+  DRAFT: 'draft',
+  ORDERED: 'ordered',
+  PARTIALLY_RECEIVED: 'partially_received',
+  RECEIVED: 'received',
+  CANCELLED: 'cancelled',
+} as const;
+export type PurchaseOrderStatus = (typeof PurchaseOrderStatus)[keyof typeof PurchaseOrderStatus];
+
+export interface PurchaseOrderItem {
+  medicineId: string | { _id: string; name: string; unit: string };
+  quantity: number;
+  rate: number;
+  receivedQuantity: number;
+}
+
+export interface PurchaseOrder {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  supplierId: string | { _id: string; name: string; supplierId?: string };
+  poNumber?: string;
+  items: PurchaseOrderItem[];
+  status: PurchaseOrderStatus;
+  orderDate: string;
+  expectedDate?: string;
+  notes?: string;
+  totalAmount: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const StockEntryType = {
+  PURCHASE: 'purchase',
+  PURCHASE_RETURN: 'purchase_return',
+} as const;
+export type StockEntryType = (typeof StockEntryType)[keyof typeof StockEntryType];
+
+export interface StockEntry {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  supplierId: string | { _id: string; name: string; supplierId?: string };
+  purchaseOrderId?: string;
+  medicineId: string | { _id: string; name: string; unit: string };
+  batchId: string;
+  batchNo: string;
+  expiryDate: string;
+  quantity: number;
+  purchasePrice: number;
+  type: StockEntryType;
+  reason?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface LedgerEntry {
+  type: 'invoice' | 'payment';
+  date: string;
+  reference: string;
+  amount: number;
+  status?: string;
+  balance: number;
+}
