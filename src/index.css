@@ -420,3 +420,70 @@ html.dark[data-color-theme="custom"],
   --indigo-600: var(--custom-dark-indigo-600); --indigo-700: var(--custom-dark-indigo-700);
   --indigo-800: var(--custom-dark-indigo-800); --indigo-900: var(--custom-dark-indigo-900);
 }
+
+/* Rich text editor (Quill "snow" theme) — the library ships hardcoded
+   light-mode colors, so re-skin it to match the app's dark surfaces
+   instead of leaving a bright white editor island in dark mode. */
+.rq-editor .ql-toolbar {
+  border-color: #e2e8f0;
+  border-radius: 0.75rem 0.75rem 0 0;
+  background: #f8fafc;
+}
+.rq-editor .ql-container {
+  border-color: #e2e8f0;
+  border-radius: 0 0 0.75rem 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+.rq-editor .ql-editor {
+  min-height: 220px;
+}
+.dark .rq-editor .ql-toolbar {
+  border-color: #2b3855;
+  background: #182339;
+}
+.dark .rq-editor .ql-container {
+  border-color: #2b3855;
+}
+.dark .rq-editor .ql-editor {
+  color: #f1f4fa;
+}
+.dark .rq-editor .ql-editor.ql-blank::before {
+  color: #64748b;
+}
+.dark .rq-editor .ql-stroke {
+  stroke: #a9b6cd;
+}
+.dark .rq-editor .ql-fill {
+  fill: #a9b6cd;
+}
+.dark .rq-editor .ql-picker {
+  color: #a9b6cd;
+}
+.dark .rq-editor .ql-picker-options {
+  background: #182339;
+  border-color: #2b3855;
+}
+.dark .rq-editor button:hover .ql-stroke,
+.dark .rq-editor .ql-picker-label:hover .ql-stroke {
+  stroke: #4f46e5;
+}
+.dark .rq-editor button:hover .ql-fill {
+  fill: #4f46e5;
+}
+
+/* Rendered Terms & Conditions HTML (preview modal + printed documents) */
+.rq-content {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #334155;
+}
+.dark .rq-content {
+  color: #cfd8e8;
+}
+.rq-content p { margin: 0 0 0.6em; }
+.rq-content ul, .rq-content ol { margin: 0 0 0.6em; padding-left: 1.4em; }
+.rq-content a { color: #4f46e5; text-decoration: underline; }
+.rq-content table { border-collapse: collapse; width: 100%; margin: 0 0 0.6em; }
+.rq-content table td, .rq-content table th { border: 1px solid #e2e8f0; padding: 4px 8px; }
+.dark .rq-content table td, .dark .rq-content table th { border-color: #2b3855; }

@@ -1,11 +1,25 @@
 import React, { useState } from 'react';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
-import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
+import { FormField, Input, Select } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { TermsType, type Terms } from '@/shared/types';
 import * as termsApi from '../../api/terms.api';
+
+const EDITOR_MODULES = {
+  toolbar: [
+    ['bold', 'italic', 'underline', 'strike'],
+    [{ list: 'ordered' }, { list: 'bullet' }],
+    [{ indent: '-1' }, { indent: '+1' }],
+    [{ color: [] }, { background: [] }],
+    ['link'],
+    [{ align: [] }],
+    ['clean'],
+  ],
+};
 
 const TYPE_LABELS: Record<TermsType, string> = {
   [TermsType.GENERAL]: 'General',
@@ -33,7 +47,7 @@ export const TermsFormDrawer: React.FC<Props> = ({ existing, defaultType, onClos
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return setError('Title is required.');
-    if (!content.trim()) return setError('Content is required.');
+    if (!content.replace(/<(.|\n)*?>/g, '').trim()) return setError('Content is required.');
     setError('');
     setSaving(true);
     try {
@@ -89,7 +103,9 @@ export const TermsFormDrawer: React.FC<Props> = ({ existing, defaultType, onClos
         </label>
 
         <FormField label="Content" required>
-          <Textarea required rows={12} value={content} onChange={(e) => setContent(e.target.value)} placeholder="Enter your terms and conditions here…" />
+          <div className="rq-editor">
+            <ReactQuill theme="snow" value={content} onChange={setContent} modules={EDITOR_MODULES} placeholder="Enter your terms and conditions here…" />
+          </div>
         </FormField>
       </form>
     </Drawer>

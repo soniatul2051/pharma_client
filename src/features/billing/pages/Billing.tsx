@@ -1,10 +1,15 @@
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Search, Trash2, Plus, ShoppingCart, CheckCircle2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Search, Trash2, Plus, ShoppingCart, CheckCircle2, X, LayoutGrid, List,
+  Clock, PauseCircle, Printer, MessageCircle, Mail, UserPlus,
+} from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
-import { FormField, Input, Select } from '@/shared/ui/Field';
+import { Drawer } from '@/shared/ui/Drawer';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
@@ -13,8 +18,12 @@ import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as customerApi from '@/features/customer/api/customer.api';
 import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import type { InvoiceItemInput } from '@/features/invoice/api/invoice.api';
+import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
+import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
+import { refId } from '@/shared/lib/refs';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const round2 = (n: number) => Math.round(n * 100) / 100;
 const NARCOTIC_SCHEDULES: string[] = [ScheduleType.H1, ScheduleType.X, ScheduleType.NARCOTIC];
 const OVERRIDE_ROLES: string[] = [Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN];
 
@@ -32,33 +41,59 @@ interface CartLine {
 export const Billing: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const currentUser = useSessionStore((s) => s.currentUser);
+  const business = useSessionStore((s) => s.business);
   const canOverrideExpired = currentUser ? OVERRIDE_ROLES.includes(currentUser.role) : false;
+  const queryClient = useQueryClient();
 
   const [medSearch, setMedSearch] = useState('');
+  const [browseMode, setBrowseMode] = useState(false);
+  const [browsePage, setBrowsePage] = useState(1);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [customerSearch, setCustomerSearch] = useState('');
+  const [showNewCustomerForm, setShowNewCustomerForm] = useState(false);
+  const [newCustName, setNewCustName] = useState('');
+  const [newCustPhone, setNewCustPhone] = useState('');
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [prescriptionRef, setPrescriptionRef] = useState('');
+  const [notes, setNotes] = useState('');
+  const [roundOff, setRoundOff] = useState(0);
   const [redeemPoints, setRedeemPoints] = useState(0);
   const [paymentSplits, setPaymentSplits] = useState<{ mode: PaymentMode; amount: number }[]>([
     { mode: PaymentMode.CASH, amount: 0 },
   ]);
+  const [paymentTouched, setPaymentTouched] = useState(false);
   const [allowExpiredOverride, setAllowExpiredOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [resumingDraftId, setResumingDraftId] = useState<string | null>(null);
+  const [heldBillsOpen, setHeldBillsOpen] = useState(false);
   const [error, setError] = useState('');
   const [completedInvoice, setCompletedInvoice] = useState<Invoice | null>(null);
 
   const { data: medResults } = useQuery({
     queryKey: ['pos-medicine-search', medSearch],
     queryFn: () => medicineApi.listMedicines({ search: medSearch, limit: 8 }),
-    enabled: medSearch.trim().length >= 2,
+    enabled: !browseMode && medSearch.trim().length >= 2,
+  });
+
+  const { data: browseResults, isFetching: browseLoading } = useQuery({
+    queryKey: ['pos-medicine-browse', browsePage],
+    queryFn: () => medicineApi.listMedicines({ page: browsePage, limit: 12 }),
+    enabled: browseMode,
   });
 
   const { data: custResults } = useQuery({
     queryKey: ['pos-customer-search', customerSearch],
     queryFn: () => customerApi.listCustomers({ search: customerSearch, limit: 8 }),
     enabled: customerSearch.trim().length >= 2,
+  });
+
+  const { data: heldBills, isLoading: heldBillsLoading } = useQuery({
+    queryKey: ['pos-held-bills', activeBranchId],
+    queryFn: () => invoiceApi.listInvoices({ branchId: activeBranchId, status: 'draft', limit: 50 }),
+    enabled: heldBillsOpen && !!activeBranchId,
   });
 
   const addToCart = async (medicine: Medicine) => {
@@ -94,25 +129,75 @@ export const Billing: React.FC = () => {
   const discountTotal = cart.reduce((s, l) => s + l.previewRate * l.quantity * (l.discountPct / 100), 0);
   const gstTotal = cart.reduce((s, l) => s + (lineTaxable(l) * l.medicine.gstPercent) / 100, 0);
   const previewGrandTotal = subtotal - discountTotal + gstTotal;
+  // Mirrors the server's redemption cap (loyalty.service.ts calculateRedemption,
+  // 1 point = ₹1) so the payment section below is checked against the same
+  // total the server will actually bill — otherwise a redeeming customer's
+  // "amount due" looks wrong until the invoice comes back from the API.
+  const loyaltyDiscountPreview = customer ? Math.min(redeemPoints, customer.loyaltyPoints, previewGrandTotal) : 0;
+  const adjustedGrandTotal = Math.max(0, round2(previewGrandTotal - loyaltyDiscountPreview + roundOff));
   const paidTotal = paymentSplits.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const balanceDue = Math.max(0, round2(adjustedGrandTotal - paidTotal));
+  const changeDue = Math.max(0, round2(paidTotal - adjustedGrandTotal));
   const needsPrescriptionRef = cart.some((l) => l.medicine.scheduleType !== ScheduleType.OTC);
 
-  const addPaymentSplit = () => setPaymentSplits((prev) => [...prev, { mode: PaymentMode.CASH, amount: 0 }]);
-  const removePaymentSplit = (idx: number) => setPaymentSplits((prev) => prev.filter((_, i) => i !== idx));
-  const updatePaymentSplit = (idx: number, patch: Partial<{ mode: PaymentMode; amount: number }>) =>
+  // Mirrors the reference POS's "amount defaults to the total" behavior for the
+  // common single-payment case — once the cashier touches a split manually
+  // (edits an amount, adds/removes a row) we stop overwriting their input.
+  useEffect(() => {
+    if (paymentTouched || paymentSplits.length !== 1) return;
+    setPaymentSplits([{ mode: paymentSplits[0].mode, amount: adjustedGrandTotal }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adjustedGrandTotal, paymentTouched]);
+
+  const addPaymentSplit = () => {
+    setPaymentTouched(true);
+    setPaymentSplits((prev) => [...prev, { mode: PaymentMode.CASH, amount: 0 }]);
+  };
+  const removePaymentSplit = (idx: number) => {
+    setPaymentTouched(true);
+    setPaymentSplits((prev) => prev.filter((_, i) => i !== idx));
+  };
+  const updatePaymentSplit = (idx: number, patch: Partial<{ mode: PaymentMode; amount: number }>) => {
+    if ('amount' in patch) setPaymentTouched(true);
     setPaymentSplits((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
+  };
+  const fillRemaining = (idx: number) => {
+    setPaymentTouched(true);
+    setPaymentSplits((prev) => {
+      const others = prev.reduce((s, p, i) => s + (i === idx ? 0 : Number(p.amount) || 0), 0);
+      const remaining = Math.max(0, round2(adjustedGrandTotal - others));
+      return prev.map((p, i) => (i === idx ? { ...p, amount: remaining } : p));
+    });
+  };
 
   const resetSale = () => {
     setCart([]);
     setCustomer(null);
     setCustomerSearch('');
+    setShowNewCustomerForm(false);
+    setNewCustName('');
+    setNewCustPhone('');
     setPrescriptionRef('');
+    setNotes('');
+    setRoundOff(0);
     setRedeemPoints(0);
     setPaymentSplits([{ mode: PaymentMode.CASH, amount: 0 }]);
+    setPaymentTouched(false);
     setAllowExpiredOverride(false);
     setOverrideReason('');
+    setResumingDraftId(null);
     setCompletedInvoice(null);
   };
+
+  const cartToItems = (): InvoiceItemInput[] =>
+    cart.map((l) => ({
+      medicineId: l.medicine._id,
+      quantity: l.quantity,
+      discountPct: l.discountPct || undefined,
+      prescriptionNo: l.prescriptionNo || undefined,
+      doctorName: l.doctorName || undefined,
+      buyerIdProof: l.buyerIdProof || undefined,
+    }));
 
   const handleCompleteSale = async () => {
     if (!activeBranchId) {
@@ -123,35 +208,181 @@ export const Billing: React.FC = () => {
       setError('Add at least one item to the cart.');
       return;
     }
+    if (balanceDue > 0 && !customer) {
+      setError('A customer must be selected to record a partial/unpaid due.');
+      return;
+    }
     setError('');
     setSubmitting(true);
     try {
-      const items: InvoiceItemInput[] = cart.map((l) => ({
-        medicineId: l.medicine._id,
-        quantity: l.quantity,
-        discountPct: l.discountPct || undefined,
-        prescriptionNo: l.prescriptionNo || undefined,
-        doctorName: l.doctorName || undefined,
-        buyerIdProof: l.buyerIdProof || undefined,
-      }));
-
-      const invoice = await invoiceApi.createInvoice({
-        branchId: activeBranchId,
-        customerId: customer?._id,
-        items,
-        paymentSplits: paymentSplits.filter((p) => p.amount > 0),
-        prescriptionRef: prescriptionRef || undefined,
-        allowExpiredOverride: allowExpiredOverride || undefined,
-        overrideReason: overrideReason || undefined,
-        redeemLoyaltyPoints: redeemPoints || undefined,
-      });
+      const splits = paymentSplits.filter((p) => p.amount > 0);
+      const invoice = resumingDraftId
+        ? await invoiceApi.confirmDraftInvoice(resumingDraftId, {
+            paymentSplits: splits,
+            allowExpiredOverride: allowExpiredOverride || undefined,
+            overrideReason: overrideReason || undefined,
+            redeemLoyaltyPoints: redeemPoints || undefined,
+            roundOff: roundOff || undefined,
+          })
+        : await invoiceApi.createInvoice({
+            branchId: activeBranchId,
+            customerId: customer?._id,
+            items: cartToItems(),
+            paymentSplits: splits,
+            prescriptionRef: prescriptionRef || undefined,
+            allowExpiredOverride: allowExpiredOverride || undefined,
+            overrideReason: overrideReason || undefined,
+            redeemLoyaltyPoints: redeemPoints || undefined,
+            roundOff: roundOff || undefined,
+            notes: notes || undefined,
+          });
       setCompletedInvoice(invoice);
+      queryClient.invalidateQueries({ queryKey: ['pos-held-bills'] });
       toast.success('Sale completed');
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not complete the sale.'));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleHoldSale = async () => {
+    if (!activeBranchId) {
+      setError('No active branch selected.');
+      return;
+    }
+    if (cart.length === 0) {
+      setError('Add at least one item to the cart.');
+      return;
+    }
+    setError('');
+    setHolding(true);
+    try {
+      await invoiceApi.createDraftInvoice({
+        branchId: activeBranchId,
+        customerId: customer?._id,
+        items: cartToItems(),
+        prescriptionRef: prescriptionRef || undefined,
+        notes: notes || undefined,
+        estimatedTotal: adjustedGrandTotal,
+      });
+      toast.success('Sale held. Resume it anytime from Held Bills.');
+      queryClient.invalidateQueries({ queryKey: ['pos-held-bills'] });
+      resetSale();
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not hold this sale.'));
+    } finally {
+      setHolding(false);
+    }
+  };
+
+  const handleResumeDraft = async (draft: Invoice) => {
+    setHeldBillsOpen(false);
+    setError('');
+    try {
+      const full = await invoiceApi.getInvoice(draft._id);
+      const draftItems = full.draftItems ?? [];
+
+      const lines = await Promise.all(
+        draftItems.map(async (di) => {
+          const medicine = await medicineApi.getMedicine(di.medicineId);
+          let previewRate = 0;
+          if (activeBranchId) {
+            const batches = await medicineApi.listBatchesForMedicine(medicine._id, activeBranchId);
+            const usable = batches.find((b) => b.quantity > 0 && !b.isTemperatureExcursion);
+            previewRate = usable?.sellingPrice ?? 0;
+          }
+          const line: CartLine = {
+            key: `${medicine._id}-${Date.now()}-${Math.random()}`,
+            medicine,
+            quantity: di.quantity,
+            discountPct: di.discountPct ?? 0,
+            previewRate,
+            prescriptionNo: di.prescriptionNo ?? '',
+            doctorName: di.doctorName ?? '',
+            buyerIdProof: di.buyerIdProof ?? '',
+          };
+          return line;
+        }),
+      );
+
+      setCart(lines);
+      setPrescriptionRef(full.prescriptionRef ?? '');
+      setNotes(full.notes ?? '');
+      setResumingDraftId(full._id);
+      setPaymentTouched(false);
+
+      const custId = full.customerId ? refId(full.customerId) : undefined;
+      if (custId) {
+        const fullCustomer = await customerApi.getCustomer(custId);
+        setCustomer(fullCustomer);
+      } else {
+        setCustomer(null);
+      }
+      toast.success('Held sale resumed — pick up where you left off.');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not resume this held sale.'));
+    }
+  };
+
+  const handleDiscardDraft = async (id: string) => {
+    try {
+      await invoiceApi.cancelInvoice(id, 'Discarded from Held Bills');
+      toast.success('Held sale discarded.');
+      queryClient.invalidateQueries({ queryKey: ['pos-held-bills'] });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not discard this held sale.'));
+    }
+  };
+
+  const handleCreateCustomer = async () => {
+    if (!newCustName.trim() || !newCustPhone.trim()) {
+      toast.error('Name and phone are required.');
+      return;
+    }
+    setCreatingCustomer(true);
+    try {
+      const created = await customerApi.createCustomer({ name: newCustName.trim(), phone: newCustPhone.trim() });
+      setCustomer(created);
+      setShowNewCustomerForm(false);
+      setNewCustName('');
+      setNewCustPhone('');
+      setCustomerSearch('');
+      toast.success('Customer added.');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not create customer.'));
+    } finally {
+      setCreatingCustomer(false);
+    }
+  };
+
+  const handlePrintReceipt = () => {
+    if (!completedInvoice || !business) return;
+    printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business));
+  };
+
+  const shareMessage = (invoice: Invoice) =>
+    [
+      `Invoice: ${invoice.invNo ?? ''}`,
+      `Total: ${currency(invoice.grandTotal)}`,
+      `Paid: ${currency(invoice.paidAmount)}`,
+      ...(invoice.dueAmount > 0 ? [`Due: ${currency(invoice.dueAmount)}`] : []),
+      `Thank you for your business!`,
+    ].join('\n');
+
+  const handleShareWhatsApp = () => {
+    if (!completedInvoice) return;
+    const phone = (customer?.phone ?? '').replace(/\D/g, '');
+    const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
+    const params = new URLSearchParams({ text: shareMessage(completedInvoice) });
+    if (phone) params.set('phone', phone);
+    window.open(`${base}?${params.toString()}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleShareEmail = () => {
+    if (!completedInvoice) return;
+    const subject = `Invoice ${completedInvoice.invNo ?? ''}`;
+    window.location.href = `mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage(completedInvoice))}`;
   };
 
   if (completedInvoice) {
@@ -170,6 +401,11 @@ export const Billing: React.FC = () => {
             <Badge tone={completedInvoice.status === 'paid' ? 'emerald' : 'amber'}>{completedInvoice.status}</Badge>
             {completedInvoice.dueAmount > 0 && <Badge tone="rose">Due {currency(completedInvoice.dueAmount)}</Badge>}
           </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp}>WhatsApp</Button>
+            <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
+            <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrintReceipt} disabled={!business}>Print</Button>
+          </div>
           <Button onClick={resetSale} className="w-full">
             Start New Sale
           </Button>
@@ -180,40 +416,115 @@ export const Billing: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Billing (POS)" subtitle="Search medicines, build the cart, and take payment" />
+      <PageHeader
+        title="Billing (POS)"
+        subtitle="Search medicines, build the cart, and take payment"
+        actions={
+          <Button variant="secondary" icon={Clock} onClick={() => setHeldBillsOpen(true)}>
+            Held Bills
+          </Button>
+        }
+      />
+
+      {resumingDraftId && (
+        <div className="flex items-center justify-between gap-2 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700">
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <PauseCircle className="h-4 w-4" /> Resuming a held sale — take payment to complete it.
+          </div>
+          <button onClick={resetSale} className="text-[11px] font-bold underline">Cancel resume</button>
+        </div>
+      )}
 
       {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 space-y-4">
-          <div className="relative">
-            <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2.5 shadow-sm">
-              <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
-              <input
-                value={medSearch}
-                onChange={(e) => setMedSearch(e.target.value)}
-                placeholder="Search medicine by name, generic name, or barcode…"
-                className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400"
-              />
-            </div>
-            {medResults && medResults.docs.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-72 overflow-y-auto">
-                {medResults.docs.map((m) => (
-                  <button
-                    key={m._id}
-                    onClick={() => addToCart(m)}
-                    className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between border-b border-slate-100 last:border-0"
-                  >
-                    <div>
-                      <div className="text-sm font-semibold text-slate-800">{m.name}</div>
-                      <div className="text-[11px] text-slate-400">{m.genericName || '—'} · {m.manufacturer || '—'}</div>
-                    </div>
-                    <Badge tone={m.scheduleType === 'OTC' ? 'slate' : 'amber'}>{m.scheduleType}</Badge>
-                  </button>
-                ))}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <div className="flex items-center bg-white border border-slate-200 rounded-xl px-3 py-2.5 shadow-sm">
+                <Search className="h-4 w-4 text-slate-400 mr-2 shrink-0" />
+                <input
+                  value={medSearch}
+                  onChange={(e) => setMedSearch(e.target.value)}
+                  placeholder="Search medicine by name, generic name, or barcode…"
+                  className="bg-transparent border-none outline-none text-sm w-full text-slate-700 placeholder-slate-400"
+                />
               </div>
-            )}
+              {!browseMode && medResults && medResults.docs.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-72 overflow-y-auto">
+                  {medResults.docs.map((m) => (
+                    <button
+                      key={m._id}
+                      onClick={() => addToCart(m)}
+                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between border-b border-slate-100 last:border-0"
+                    >
+                      <div>
+                        <div className="text-sm font-semibold text-slate-800">{m.name}</div>
+                        <div className="text-[11px] text-slate-400">{m.genericName || '—'} · {m.manufacturer || '—'}</div>
+                      </div>
+                      <Badge tone={m.scheduleType === 'OTC' ? 'slate' : 'amber'}>{m.scheduleType}</Badge>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setBrowseMode((b) => !b)}
+              title={browseMode ? 'Switch to search' : 'Browse all medicines'}
+              className={`shrink-0 flex items-center justify-center h-[42px] w-[42px] rounded-xl border shadow-sm ${browseMode ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-white border-slate-200 text-slate-500'}`}
+            >
+              {browseMode ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+            </button>
           </div>
+
+          {browseMode && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+              {browseLoading && !browseResults ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-24 rounded-xl bg-slate-100 animate-pulse" />)}
+                </div>
+              ) : browseResults && browseResults.docs.length > 0 ? (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {browseResults.docs.map((m) => (
+                      <button
+                        key={m._id}
+                        onClick={() => addToCart(m)}
+                        className="text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition-colors"
+                      >
+                        <div className="text-sm font-semibold text-slate-800 truncate">{m.name}</div>
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">{m.genericName || '—'}</div>
+                        <div className="flex items-center justify-between mt-2">
+                          <Badge tone={m.scheduleType === 'OTC' ? 'slate' : 'amber'}>{m.scheduleType}</Badge>
+                          <span className="text-[10.5px] font-bold text-slate-400">GST {m.gstPercent}%</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      disabled={browsePage <= 1}
+                      onClick={() => setBrowsePage((p) => Math.max(1, p - 1))}
+                      className="text-xs font-semibold text-slate-500 disabled:opacity-40"
+                    >
+                      ← Prev
+                    </button>
+                    <span className="text-[11px] text-slate-400">Page {browsePage} of {browseResults.totalPages}</span>
+                    <button
+                      disabled={browsePage >= browseResults.totalPages}
+                      onClick={() => setBrowsePage((p) => p + 1)}
+                      className="text-xs font-semibold text-indigo-600 disabled:opacity-40 disabled:text-slate-400"
+                    >
+                      Next →
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-slate-400 text-center py-6">No medicines found.</p>
+              )}
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
@@ -324,6 +635,19 @@ export const Billing: React.FC = () => {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            ) : showNewCustomerForm ? (
+              <div className="space-y-2 bg-slate-50 rounded-xl p-3">
+                <Input value={newCustName} onChange={(e) => setNewCustName(e.target.value)} placeholder="Customer name" className="text-xs" />
+                <Input value={newCustPhone} onChange={(e) => setNewCustPhone(e.target.value)} placeholder="Phone number" className="text-xs" />
+                <div className="flex gap-2">
+                  <Button variant="secondary" size="sm" className="flex-1" onClick={() => setShowNewCustomerForm(false)} disabled={creatingCustomer}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" className="flex-1" onClick={handleCreateCustomer} loading={creatingCustomer}>
+                    Add Customer
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="relative">
                 <Input value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} placeholder="Search by name or phone (optional)" />
@@ -344,6 +668,13 @@ export const Billing: React.FC = () => {
                     ))}
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => { setShowNewCustomerForm(true); setNewCustPhone(/^\d{4,}$/.test(customerSearch.trim()) ? customerSearch.trim() : ''); setNewCustName(/^\d{4,}$/.test(customerSearch.trim()) ? '' : customerSearch.trim()); }}
+                  className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  <UserPlus className="h-3 w-3" /> New customer
+                </button>
               </div>
             )}
             {customer && customer.loyaltyPoints > 0 && (
@@ -358,10 +689,28 @@ export const Billing: React.FC = () => {
             <div className="flex justify-between text-sm text-slate-600"><span>Subtotal</span><span>{currency(subtotal)}</span></div>
             <div className="flex justify-between text-sm text-slate-600"><span>Discount</span><span>−{currency(discountTotal)}</span></div>
             <div className="flex justify-between text-sm text-slate-600"><span>GST</span><span>{currency(gstTotal)}</span></div>
-            <div className="flex justify-between text-base font-bold text-slate-800 pt-2 border-t border-slate-100">
-              <span>Est. Grand Total</span><span>{currency(previewGrandTotal)}</span>
+            {loyaltyDiscountPreview > 0 && (
+              <div className="flex justify-between text-sm text-indigo-600"><span>Loyalty Discount</span><span>−{currency(loyaltyDiscountPreview)}</span></div>
+            )}
+            <div className="flex items-center justify-between text-sm text-slate-600 gap-2">
+              <span className="whitespace-nowrap">Round Off</span>
+              <div className="w-20 shrink-0">
+                <Input
+                  type="number"
+                  step={0.01}
+                  value={roundOff}
+                  onChange={(e) => setRoundOff(Number(e.target.value))}
+                  className="py-1! px-2! text-xs text-right"
+                />
+              </div>
             </div>
-            <p className="text-[10px] text-slate-400">Final totals (incl. loyalty discount) are computed by the server on submit.</p>
+            <div className="flex justify-between text-base font-bold text-slate-800 pt-2 border-t border-slate-100">
+              <span>Est. Grand Total</span><span>{currency(adjustedGrandTotal)}</span>
+            </div>
+            <p className="text-[10px] text-slate-400">Server recomputes this from live batch prices on submit — should match unless stock changed mid-sale.</p>
+            <FormField label="Order Notes" hint="Optional">
+              <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Gift wrap, call before delivery…" className="text-xs" />
+            </FormField>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">
@@ -372,33 +721,125 @@ export const Billing: React.FC = () => {
               </button>
             </div>
             {paymentSplits.map((p, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Select value={p.mode} onChange={(e) => updatePaymentSplit(i, { mode: e.target.value as PaymentMode })} className="py-1.5! text-xs flex-1">
-                  {Object.values(PaymentMode).map((m) => (
-                    <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>
-                  ))}
-                </Select>
-                <Input type="number" min={0} value={p.amount} onChange={(e) => updatePaymentSplit(i, { amount: Number(e.target.value) })} className="py-1.5! text-xs w-24" />
-                {paymentSplits.length > 1 && (
-                  <button onClick={() => removePaymentSplit(i)} className="text-slate-400 hover:text-rose-600">
-                    <Trash2 className="h-3.5 w-3.5" />
+              <div key={i} className="space-y-1.5 pb-2 border-b border-slate-50 last:border-0 last:pb-0">
+                <div className="flex items-center gap-2">
+                  <Select value={p.mode} onChange={(e) => updatePaymentSplit(i, { mode: e.target.value as PaymentMode })} className="py-1.5! text-xs flex-1">
+                    {Object.values(PaymentMode).map((m) => (
+                      <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>
+                    ))}
+                  </Select>
+                  {paymentSplits.length > 1 && (
+                    <button onClick={() => removePaymentSplit(i)} className="shrink-0 text-slate-400 hover:text-rose-600">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold pointer-events-none">₹</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={p.amount}
+                      onChange={(e) => updatePaymentSplit(i, { amount: Number(e.target.value) })}
+                      className="py-1.5! pl-5! text-xs w-full"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fillRemaining(i)}
+                    title="Fill remaining balance"
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg border border-slate-200 text-[10.5px] font-bold text-slate-500 hover:bg-slate-50 hover:text-indigo-600"
+                  >
+                    Full
                   </button>
-                )}
+                </div>
               </div>
             ))}
-            <div className="flex justify-between text-xs text-slate-500 pt-1">
-              <span>Paid</span><span>{currency(paidTotal)}</span>
+
+            <div className="pt-2 border-t border-slate-100 space-y-1">
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>Total Paid</span><span className="font-semibold text-slate-700">{currency(paidTotal)}</span>
+              </div>
+              {changeDue > 0 ? (
+                <div className="flex justify-between text-xs font-bold text-emerald-600">
+                  <span>Change to Return</span><span>{currency(changeDue)}</span>
+                </div>
+              ) : balanceDue > 0 ? (
+                <div className="flex justify-between text-xs font-bold text-amber-600">
+                  <span>Balance Due</span><span>{currency(balanceDue)}</span>
+                </div>
+              ) : (
+                cart.length > 0 && (
+                  <div className="flex justify-between text-xs font-bold text-emerald-600">
+                    <span>Fully Paid</span><span>✓</span>
+                  </div>
+                )
+              )}
             </div>
-            {paidTotal < previewGrandTotal && !customer && (
+
+            {balanceDue > 0 && !customer && (
               <p className="text-[10.5px] text-rose-500">A customer must be selected to record a partial/unpaid due.</p>
             )}
           </div>
 
-          <Button className="w-full" size="md" onClick={handleCompleteSale} loading={submitting} disabled={cart.length === 0}>
-            Complete Sale
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleHoldSale}
+              loading={holding}
+              disabled={cart.length === 0 || !!resumingDraftId}
+              title={resumingDraftId ? 'This sale is already held — resuming it now.' : undefined}
+            >
+              Hold Sale
+            </Button>
+            <Button className="flex-1" size="md" onClick={handleCompleteSale} loading={submitting} disabled={cart.length === 0}>
+              Complete Sale
+            </Button>
+          </div>
         </div>
       </div>
+
+      {heldBillsOpen && (
+        <Drawer title="Held Bills" subtitle="Resume or discard a saved sale" onClose={() => setHeldBillsOpen(false)}>
+          {heldBillsLoading ? (
+            <div className="space-y-2">
+              {[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-xl bg-slate-100 animate-pulse" />)}
+            </div>
+          ) : !heldBills || heldBills.docs.length === 0 ? (
+            <EmptyState icon={PauseCircle} title="No held bills" message="Sales you hold at the counter will show up here." />
+          ) : (
+            <div className="space-y-2.5">
+              {heldBills.docs.map((d) => (
+                <div key={d._id} className="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-800">
+                      {typeof d.customerId === 'object' && d.customerId ? d.customerId.name : 'Walk-in'}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      {(d.draftItems ?? []).length} item{(d.draftItems ?? []).length === 1 ? '' : 's'} · {new Date(d.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                    {typeof d.estimatedTotal === 'number' && (
+                      <div className="text-xs font-bold text-slate-600 mt-0.5">Est. {currency(d.estimatedTotal)}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button size="sm" onClick={() => handleResumeDraft(d)}>Resume</Button>
+                    <button
+                      onClick={() => handleDiscardDraft(d._id)}
+                      title="Discard"
+                      className="h-8 w-8 rounded-lg bg-red-50 text-red-500 flex items-center justify-center"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Drawer>
+      )}
     </div>
   );
 };

@@ -6,6 +6,7 @@ export interface ListInvoicesParams {
   customerId?: string;
   from?: string;
   to?: string;
+  status?: string;
   page?: number;
   limit?: number;
 }
@@ -33,10 +34,38 @@ export interface CreateInvoiceInput {
   allowExpiredOverride?: boolean;
   overrideReason?: string;
   redeemLoyaltyPoints?: number;
+  roundOff?: number;
+  notes?: string;
 }
 
 export const createInvoice = (payload: CreateInvoiceInput) =>
   unwrap<Invoice>(apiClient.post('/invoices', payload));
+
+export interface CreateDraftInvoiceInput {
+  branchId: string;
+  customerId?: string;
+  items: InvoiceItemInput[];
+  prescriptionRef?: string;
+  notes?: string;
+  estimatedTotal?: number;
+}
+
+export const createDraftInvoice = (payload: CreateDraftInvoiceInput) =>
+  unwrap<Invoice>(apiClient.post('/invoices/draft', payload));
+
+export interface ConfirmDraftInvoiceInput {
+  paymentSplits: { mode: PaymentMode; amount: number }[];
+  allowExpiredOverride?: boolean;
+  overrideReason?: string;
+  redeemLoyaltyPoints?: number;
+  roundOff?: number;
+}
+
+export const confirmDraftInvoice = (invoiceId: string, payload: ConfirmDraftInvoiceInput) =>
+  unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/confirm`, payload));
+
+export const cancelInvoice = (invoiceId: string, reason: string) =>
+  unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/cancel`, { reason }));
 
 export interface CreateSalesReturnInput {
   items: { batchId: string; quantity: number }[];

@@ -89,6 +89,35 @@ export interface BusinessDocuments {
   qrCodeUrl?: string;
 }
 
+export const BankAccountType = { SAVINGS: 'SAVINGS', CURRENT: 'CURRENT' } as const;
+export type BankAccountType = (typeof BankAccountType)[keyof typeof BankAccountType];
+
+export const BankVerificationStatus = { UNVERIFIED: 'UNVERIFIED', PENDING: 'PENDING', VERIFIED: 'VERIFIED', FAILED: 'FAILED' } as const;
+export type BankVerificationStatus = (typeof BankVerificationStatus)[keyof typeof BankVerificationStatus];
+
+export const BankEntityModel = { BUSINESS: 'Business', SUPPLIER: 'Supplier', CUSTOMER: 'Customer' } as const;
+export type BankEntityModel = (typeof BankEntityModel)[keyof typeof BankEntityModel];
+
+export interface BankAccount {
+  _id: string;
+  accountHolderName?: string;
+  accountNumber?: string; // masked by backend unless includeAccountNumber is requested
+  bankName?: string;
+  ifscCode?: string;
+  accountType?: BankAccountType;
+  upiId?: string;
+  branchName?: string;
+  branchCity?: string;
+  verificationStatus: BankVerificationStatus;
+  verifiedAt?: string;
+  entityId: string;
+  entityModel: BankEntityModel;
+  isPrimary: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const INVOICE_TEMPLATE_KEYS = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'thermal-80mm', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact'] as const;
 export type InvoiceTemplateKey = (typeof INVOICE_TEMPLATE_KEYS)[number];
 
@@ -326,6 +355,50 @@ export interface InsurancePolicy {
   coveragePercent?: number;
 }
 
+export const CustomerGender = { MALE: 'male', FEMALE: 'female', OTHER: 'other' } as const;
+export type CustomerGender = (typeof CustomerGender)[keyof typeof CustomerGender];
+
+export const CustomerSource = {
+  WALK_IN: 'walk_in',
+  REFERRAL: 'referral',
+  ONLINE: 'online',
+  CAMPAIGN: 'campaign',
+  DOCTOR_REFERRAL: 'doctor_referral',
+  OTHER: 'other',
+} as const;
+export type CustomerSource = (typeof CustomerSource)[keyof typeof CustomerSource];
+
+export const CUSTOMER_SOURCE_LABELS: Record<CustomerSource, string> = {
+  [CustomerSource.WALK_IN]: 'Walk-in',
+  [CustomerSource.REFERRAL]: 'Referral',
+  [CustomerSource.ONLINE]: 'Online',
+  [CustomerSource.CAMPAIGN]: 'Campaign',
+  [CustomerSource.DOCTOR_REFERRAL]: 'Doctor Referral',
+  [CustomerSource.OTHER]: 'Other',
+};
+
+export interface CustomerDocuments {
+  gstNumber?: string;
+  panNumber?: string;
+  aadhaarNumber?: string;
+}
+
+export interface CommunicationPreferences {
+  email: boolean;
+  sms: boolean;
+  whatsapp: boolean;
+}
+
+export interface CustomerType {
+  _id: string;
+  businessId: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Customer {
   _id: string;
   businessId: string;
@@ -337,6 +410,17 @@ export interface Customer {
   doctorId?: string;
   dob?: string;
   anniversaryDate?: string;
+  gender?: CustomerGender;
+  altPhone?: string;
+  whatsappNumber?: string;
+  altEmail?: string;
+  occupation?: string;
+  customerTypeId?: Ref<{ name: string }>;
+  source?: CustomerSource;
+  documents?: CustomerDocuments;
+  communicationPreferences: CommunicationPreferences;
+  notes?: string;
+  profileImageUrl?: string;
   loyaltyPoints: number;
   outstandingDue: number;
   totalOrders: number;
@@ -347,6 +431,23 @@ export interface Customer {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PaymentAllocation {
+  invoiceId: string;
+  amount: number;
+}
+
+export interface CustomerPayment {
+  _id: string;
+  businessId: string;
+  customerId: string;
+  amount: number;
+  mode: PaymentMode;
+  note?: string;
+  allocations: PaymentAllocation[];
+  createdBy: string;
+  createdAt: string;
 }
 
 export const PaymentMode = {
@@ -367,12 +468,22 @@ export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
 };
 
 export const InvoiceStatus = {
+  DRAFT: 'draft',
   PAID: 'paid',
   PARTIAL: 'partial',
   UNPAID: 'unpaid',
   CANCELLED: 'cancelled',
 } as const;
 export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
+
+export interface DraftInvoiceItem {
+  medicineId: string;
+  quantity: number;
+  discountPct?: number;
+  prescriptionNo?: string;
+  doctorName?: string;
+  buyerIdProof?: string;
+}
 
 export interface PaymentSplit {
   mode: PaymentMode;
@@ -407,11 +518,14 @@ export interface Invoice {
   // for fields the API sometimes returns unpopulated.
   customerId?: Ref<{ name: string; phone: string; customerId?: string }>;
   items: InvoiceItem[];
+  draftItems?: DraftInvoiceItem[]; // only populated while status === 'draft'
+  estimatedTotal?: number;
   subtotal: number;
   discountAmount: number;
   cgstTotal: number;
   sgstTotal: number;
   igstTotal: number;
+  roundOff?: number;
   grandTotal: number;
   paidAmount: number;
   dueAmount: number;
@@ -422,6 +536,7 @@ export interface Invoice {
   isInterState: boolean;
   status: InvoiceStatus;
   prescriptionRef?: string;
+  notes?: string;
   irn?: string;
   qrCode?: string;
   createdBy: string;

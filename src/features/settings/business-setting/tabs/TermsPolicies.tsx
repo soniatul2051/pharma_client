@@ -24,7 +24,15 @@ const TYPE_LABELS: Record<TermsType, string> = {
 function TermsCard({ terms, onEdit, onPreview, onDelete, onSetDefault, onToggleActive }: {
   terms: Terms; onEdit: () => void; onPreview: () => void; onDelete: () => void; onSetDefault: () => void; onToggleActive: () => void;
 }) {
-  const preview = terms.content.length > 140 ? `${terms.content.slice(0, 140)}…` : terms.content;
+  const plain = terms.content
+    .replace(/<(.|\n)*?>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const preview = plain.length > 140 ? `${plain.slice(0, 140)}…` : plain;
   return (
     <div className={`bg-white rounded-2xl border shadow-sm p-4 space-y-3 ${!terms.isActive ? 'opacity-60' : ''} ${terms.isDefault ? 'border-amber-300' : 'border-slate-200'}`}>
       <div className="flex items-start justify-between gap-2">
@@ -158,7 +166,7 @@ export const TermsPolicies: React.FC = () => {
       {previewTarget && (
         <Modal title={previewTarget.title} onClose={() => setPreviewTarget(null)}>
           <p className="text-xs text-slate-400 mb-3">{TYPE_LABELS[previewTarget.type]} · v{previewTarget.version}</p>
-          <div className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed">{previewTarget.content}</div>
+          <div className="rq-content" dangerouslySetInnerHTML={{ __html: previewTarget.content }} />
         </Modal>
       )}
 

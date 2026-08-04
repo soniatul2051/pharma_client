@@ -1,28 +1,52 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Plus, Users, Receipt, Eye, Pencil } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as XLSX from 'xlsx';
+import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
+import { apiErrorMessage } from '@/shared/lib/apiClient';
+import { toast } from '@/shared/stores/toastStore';
 import type { Customer } from '@/shared/types';
 import * as customerApi from '../api/customer.api';
 import { CustomerFormDrawer } from './CustomerFormDrawer';
-import { CustomerLedgerDrawer } from './CustomerLedgerDrawer';
+import { CustomerDetailDrawer } from './CustomerDetailDrawer';
+import { CustomerBulkImportModal } from './CustomerBulkImportModal';
 
 type Tab = 'all' | 'dues';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+
+const whatsappReminderLink = (customer: Customer) => {
+  const phone = (customer.whatsappNumber || customer.phone).replace(/\D/g, '');
+  const message = [
+    `Hi ${customer.name},`,
+    `This is a friendly reminder that you have an outstanding due of ${currency(customer.outstandingDue)}.`,
+    `Please settle it at your earliest convenience. Thank you!`,
+  ].join(' ');
+  const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
+  const params = new URLSearchParams({ text: message });
+  if (phone) params.set('phone', phone);
+  return `${base}?${params.toString()}`;
+};
 
 export const Customers: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [formCustomer, setFormCustomer] = useState<Customer | null | undefined>(undefined);
-  const [ledgerFor, setLedgerFor] = useState<Customer | null>(null);
+  const [detailFor, setDetailFor] = useState<Customer | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [selected, setSelected] = useState<Customer[]>([]);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['customers', search, page],
@@ -30,11 +54,75 @@ export const Customers: React.FC = () => {
     enabled: tab === 'all',
   });
 
-  const { data: dues, isLoading: duesLoading } = useQuery({
+  const { data: dues, isLoading: duesLoading, refetch: refetchDues } = useQuery({
     queryKey: ['customers-pending-dues'],
     queryFn: () => customerApi.getPendingDues('amount'),
     enabled: tab === 'dues',
   });
+
+  const { data: stats } = useQuery({
+    queryKey: ['customers-stats'],
+    queryFn: customerApi.getCustomerStats,
+  });
+
+  const invalidateAll = () => {
+    refetch();
+    refetchDues();
+    queryClient.invalidateQueries({ queryKey: ['customers-stats'] });
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await customerApi.deleteCustomer(deleteTarget._id);
+      toast.success('Customer deactivated.');
+      setDeleteTarget(null);
+      invalidateAll();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not deactivate customer.'));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    setBulkDeleting(true);
+    try {
+      const res = await customerApi.bulkDeleteCustomers(selected.map((c) => c._id));
+      toast.success(`${res.deactivated} customer(s) deactivated.`);
+      setSelected([]);
+      invalidateAll();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Bulk deactivation failed.'));
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
+  const handleExport = () => {
+    const rows = (tab === 'all' ? data?.docs : dues) ?? [];
+    if (rows.length === 0) {
+      toast.error('Nothing to export.');
+      return;
+    }
+    const ws = XLSX.utils.json_to_sheet(
+      rows.map((c) => ({
+        'Customer ID': c.customerId ?? '',
+        Name: c.name,
+        Phone: c.phone,
+        Email: c.email ?? '',
+        Orders: c.totalOrders,
+        'Total Spent': c.totalSpent,
+        Outstanding: c.outstandingDue,
+        'Loyalty Points': c.loyaltyPoints,
+        Status: c.isActive ? 'Active' : 'Inactive',
+      })),
+    );
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Customers');
+    XLSX.writeFile(wb, `customers-${tab}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
 
   const columns: Column<Customer>[] = [
     {
@@ -67,7 +155,7 @@ export const Customers: React.FC = () => {
       render: (c) => (
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <button
-            onClick={() => setLedgerFor(c)}
+            onClick={() => setDetailFor(c)}
             title="View"
             className="p-1.5 rounded-md border transition hover:opacity-85"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--body)' }}
@@ -77,6 +165,7 @@ export const Customers: React.FC = () => {
           <RowActionsMenu
             actions={[
               { label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormCustomer(c) },
+              { label: 'Deactivate', icon: <Trash2 className="w-3.5 h-3.5" />, onClick: () => setDeleteTarget(c), variant: 'danger' },
             ]}
           />
         </div>
@@ -107,8 +196,17 @@ export const Customers: React.FC = () => {
       header: '',
       render: (c) => (
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <a
+            href={whatsappReminderLink(c)}
+            target="_blank"
+            rel="noreferrer"
+            title="Send WhatsApp reminder"
+            className="p-1.5 rounded-md border border-emerald-200 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+          </a>
           <button
-            onClick={() => setLedgerFor(c)}
+            onClick={() => setDetailFor(c)}
             title="View"
             className="p-1.5 rounded-md border transition hover:opacity-85"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--body)' }}
@@ -131,11 +229,35 @@ export const Customers: React.FC = () => {
         title="Customers"
         subtitle="Customer master, running ledger, and pending dues"
         actions={
-          <Button icon={Plus} onClick={() => setFormCustomer(null)}>
-            Add Customer
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Import</Button>
+            <Button variant="secondary" icon={Download} onClick={handleExport}>Export</Button>
+            <Button icon={Plus} onClick={() => setFormCustomer(null)}>Add Customer</Button>
+          </div>
         }
       />
+
+      {stats && (
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {[
+            { label: 'Total', value: stats.total, icon: Users, tone: 'text-slate-600 bg-slate-100' },
+            { label: 'Active', value: stats.active, icon: UserCheck, tone: 'text-emerald-600 bg-emerald-50' },
+            { label: 'Inactive', value: stats.inactive, icon: UserX, tone: 'text-slate-400 bg-slate-100' },
+            { label: 'Receivable', value: currency(stats.receivable), icon: Wallet, tone: 'text-rose-600 bg-rose-50' },
+            { label: 'Payable', value: currency(stats.payable), icon: HandCoins, tone: 'text-amber-600 bg-amber-50' },
+          ].map(({ label, value, icon: Icon, tone }) => (
+            <div key={label} className="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center gap-3">
+              <div className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${tone}`}>
+                <Icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg font-extrabold text-slate-800 leading-none truncate">{value}</p>
+                <p className="text-[10px] text-slate-400 mt-1">{label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
         {([
@@ -157,14 +279,21 @@ export const Customers: React.FC = () => {
 
       {tab === 'all' && (
         <>
-          <SearchInput
-            value={search}
-            onChange={(v) => {
-              setSearch(v);
-              setPage(1);
-            }}
-            placeholder="Search by name, phone, email…"
-          />
+          <div className="flex items-center gap-2">
+            <SearchInput
+              value={search}
+              onChange={(v) => {
+                setSearch(v);
+                setPage(1);
+              }}
+              placeholder="Search by name, phone, email…"
+            />
+            {selected.length > 0 && (
+              <Button variant="danger" size="sm" icon={Trash2} onClick={handleBulkDelete} loading={bulkDeleting}>
+                Deactivate {selected.length}
+              </Button>
+            )}
+          </div>
           <DataTable
             columns={columns}
             data={data?.docs ?? []}
@@ -172,7 +301,9 @@ export const Customers: React.FC = () => {
             loading={isLoading}
             emptyTitle="No customers yet"
             emptyMessage="Add your first customer to start building their ledger."
-            onRowClick={(c) => setLedgerFor(c)}
+            onRowClick={(c) => setDetailFor(c)}
+            selectable
+            onSelectionChange={setSelected}
           />
           {data && (
             <Pagination
@@ -194,7 +325,7 @@ export const Customers: React.FC = () => {
           loading={duesLoading}
           emptyTitle="No dues"
           emptyMessage="No customers currently owe anything."
-          onRowClick={(c) => setLedgerFor(c)}
+          onRowClick={(c) => setDetailFor(c)}
         />
       )}
 
@@ -204,12 +335,36 @@ export const Customers: React.FC = () => {
           onClose={() => setFormCustomer(undefined)}
           onSaved={() => {
             setFormCustomer(undefined);
-            refetch();
+            invalidateAll();
           }}
         />
       )}
 
-      {ledgerFor && <CustomerLedgerDrawer customer={ledgerFor} onClose={() => setLedgerFor(null)} />}
+      {detailFor && (
+        <CustomerDetailDrawer
+          customer={detailFor}
+          onClose={() => setDetailFor(null)}
+          onEdit={(c) => { setDetailFor(null); setFormCustomer(c); }}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Deactivate Customer?"
+          message={`"${deleteTarget.name}" will be hidden from the active customer list but their history is kept.`}
+          confirmLabel="Deactivate"
+          loading={deleting}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {importOpen && (
+        <CustomerBulkImportModal
+          onClose={() => setImportOpen(false)}
+          onImported={invalidateAll}
+        />
+      )}
     </div>
   );
 };

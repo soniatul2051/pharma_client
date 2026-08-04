@@ -1,5 +1,15 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
-import type { Customer, LedgerEntry, PaginatedResult, Address, InsurancePolicy } from '@/shared/types';
+import type {
+  Customer,
+  LedgerEntry,
+  PaginatedResult,
+  Address,
+  InsurancePolicy,
+  CustomerGender,
+  CustomerSource,
+  CustomerDocuments,
+  CommunicationPreferences,
+} from '@/shared/types';
 
 export interface ListCustomersParams {
   search?: string;
@@ -17,7 +27,29 @@ export const getCustomerLedger = (id: string) => unwrap<LedgerEntry[]>(apiClient
 export const getPendingDues = (sortBy: 'amount' | 'age' = 'amount') =>
   unwrap<Customer[]>(apiClient.get('/customers/pending-dues', { params: { sortBy } }));
 
-export interface CreateCustomerInput {
+export interface CustomerStats {
+  total: number;
+  active: number;
+  inactive: number;
+  receivable: number;
+  payable: number;
+}
+
+export const getCustomerStats = () => unwrap<CustomerStats>(apiClient.get('/customers/stats'));
+
+export interface ReferralEntry {
+  _id: string;
+  name: string;
+  phone: string;
+  customerId?: string;
+  totalOrders: number;
+  createdAt: string;
+  rewarded: boolean;
+}
+
+export const getCustomerReferrals = (id: string) => unwrap<ReferralEntry[]>(apiClient.get(`/customers/${id}/referrals`));
+
+export interface CustomerInput {
   name: string;
   phone: string;
   email?: string;
@@ -25,24 +57,52 @@ export interface CreateCustomerInput {
   doctorId?: string;
   dob?: string;
   anniversaryDate?: string;
+  gender?: CustomerGender;
+  altPhone?: string;
+  whatsappNumber?: string;
+  altEmail?: string;
+  occupation?: string;
+  customerTypeId?: string;
+  source?: CustomerSource;
+  documents?: CustomerDocuments;
+  communicationPreferences?: CommunicationPreferences;
+  notes?: string;
   tags?: string[];
   referralCode?: string;
 }
 
-export const createCustomer = (payload: CreateCustomerInput) =>
-  unwrap<Customer>(apiClient.post('/customers', payload));
+export const createCustomer = (payload: CustomerInput) => unwrap<Customer>(apiClient.post('/customers', payload));
 
-export interface UpdateCustomerInput {
-  name?: string;
-  email?: string;
-  address?: Address;
-  doctorId?: string;
-  dob?: string;
-  anniversaryDate?: string;
-  tags?: string[];
+export interface UpdateCustomerInput extends Partial<Omit<CustomerInput, 'phone' | 'referralCode'>> {
   isActive?: boolean;
   insurancePolicy?: InsurancePolicy;
 }
 
 export const updateCustomer = (id: string, payload: UpdateCustomerInput) =>
   unwrap<Customer>(apiClient.patch(`/customers/${id}`, payload));
+
+export const deleteCustomer = (id: string) => unwrap<null>(apiClient.delete(`/customers/${id}`));
+
+export const bulkDeleteCustomers = (ids: string[]) =>
+  unwrap<{ deactivated: number }>(apiClient.post('/customers/bulk-delete', { ids }));
+
+export const uploadCustomerPhoto = (id: string, file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  return unwrap<Customer>(apiClient.patch(`/customers/${id}/photo`, form));
+};
+
+export interface BulkImportRow {
+  name?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface BulkImportResult {
+  created: number;
+  failed: number;
+  errors: { row: number; message: string }[];
+}
+
+export const bulkImportCustomers = (rows: BulkImportRow[]) =>
+  unwrap<BulkImportResult>(apiClient.post('/customers/bulk-import', { rows }));

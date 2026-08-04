@@ -9,6 +9,7 @@ const formatAddress = (b: Business): string => {
 };
 
 const PAYMENT_STATUS_LABEL: Record<Invoice['status'], string> = {
+  draft: 'HELD SALE',
   paid: 'PAID IN FULL',
   partial: 'PARTIALLY PAID',
   unpaid: 'UNPAID',

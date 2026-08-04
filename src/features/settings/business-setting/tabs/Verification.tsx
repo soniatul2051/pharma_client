@@ -20,15 +20,15 @@ const DOC_CARDS: { key: DocKey; label: string; hint: string }[] = [
 
 const urlField = (key: DocKey) => `${key}Url` as keyof BusinessDocuments;
 
-const DocumentCard: React.FC<{ label: string; hint: string; docKey: DocKey; url?: string; businessId: string }> = ({
-  label, hint, docKey, url, businessId,
+const UploadCard: React.FC<{ label: string; hint: string; url?: string; upload: (file: File) => Promise<unknown>; accept?: string }> = ({
+  label, hint, url, upload, accept = 'image/*,application/pdf',
 }) => {
   const queryClient = useQueryClient();
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
   const uploadMutation = useMutation({
-    mutationFn: (file: File) => businessApi.uploadBusinessDocument(businessId, docKey, file),
+    mutationFn: upload,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['my-business'] });
       toast.success(`${label} uploaded.`);
@@ -69,7 +69,7 @@ const DocumentCard: React.FC<{ label: string; hint: string; docKey: DocKey; url?
             Not uploaded yet
           </div>
         )}
-        <input ref={inputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleFile} />
+        <input ref={inputRef} type="file" accept={accept} className="hidden" onChange={handleFile} />
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
@@ -94,24 +94,46 @@ export const Verification: React.FC = () => {
     <div className="space-y-5">
       <PageHeader title="Verification" subtitle="Upload pharmacy compliance documents for KYC/verification" />
 
-      <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100">
-        <ShieldCheck className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
-        <p className="text-[11px] text-blue-700 leading-relaxed">
+      <div className="flex items-start gap-3 p-4 rounded-xl bg-sky-50 border border-sky-100">
+        <ShieldCheck className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
+        <p className="text-[11px] text-sky-700 leading-relaxed">
           Accepted formats: JPEG, PNG, WEBP, PDF (max 5MB). These documents are stored securely and used for regulatory verification only.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {DOC_CARDS.map((card) => (
-          <DocumentCard
-            key={card.key}
-            label={card.label}
-            hint={card.hint}
-            docKey={card.key}
-            url={business.documents?.[urlField(card.key)]}
-            businessId={business._id}
+      <div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Branding</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <UploadCard
+            label="Company Logo"
+            hint="Printed on invoice letterhead"
+            url={business.logoUrl}
+            accept="image/*"
+            upload={(file) => businessApi.uploadBusinessLogo(business._id, file)}
           />
-        ))}
+          <UploadCard
+            label="Signature"
+            hint="Stamped on invoices & reports"
+            url={business.signatureUrl}
+            accept="image/*"
+            upload={(file) => businessApi.uploadBusinessSignature(business._id, file)}
+          />
+        </div>
+      </div>
+
+      <div>
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Compliance Documents</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {DOC_CARDS.map((card) => (
+            <UploadCard
+              key={card.key}
+              label={card.label}
+              hint={card.hint}
+              url={business.documents?.[urlField(card.key)]}
+              upload={(file) => businessApi.uploadBusinessDocument(business._id, card.key, file)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
