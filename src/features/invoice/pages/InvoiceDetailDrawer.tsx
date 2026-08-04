@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Printer } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { FormField, Input, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
 import type { Invoice } from '@/shared/types';
 import * as invoiceApi from '../api/invoice.api';
+import { invoiceToTemplateData } from '../lib/toTemplateData';
+import { printInvoiceTemplate } from '../lib/printInvoice';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -18,10 +22,17 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const business = useSessionStore((s) => s.business);
+
   const { data: returns, refetch } = useQuery({
     queryKey: ['invoice-returns', invoice._id],
     queryFn: () => invoiceApi.listSalesReturnsForInvoice(invoice._id),
   });
+
+  const handlePrint = () => {
+    if (!business) return;
+    printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(invoice, business));
+  };
 
   const alreadyReturned = (batchId: string) =>
     (returns ?? []).reduce((sum, r) => sum + r.items.filter((i) => i.batchId === batchId).reduce((s, i) => s + i.quantity, 0), 0);
@@ -62,10 +73,15 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
       widthClass="max-w-2xl"
     >
       <div className="space-y-5">
-        <div className="flex items-center gap-2">
-          <StatusBadge status={invoice.status} />
-          {invoice.isInterState && <Badge tone="purple">Inter-state</Badge>}
-          {invoice.irn && <Badge tone="sky">E-Invoice IRN</Badge>}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <StatusBadge status={invoice.status} />
+            {invoice.isInterState && <Badge tone="purple">Inter-state</Badge>}
+            {invoice.irn && <Badge tone="sky">E-Invoice IRN</Badge>}
+          </div>
+          <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
+            Print Invoice
+          </Button>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">

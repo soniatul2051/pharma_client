@@ -54,8 +54,14 @@ export default function ThermalReceipt80mm({ data }: { data: SampleInvoice }) {
       <div>
         <div style={{ ...row, padding: '2px 0' }}><span>Subtotal</span><span>{data.subtotal.toFixed(2)}</span></div>
         <div style={{ ...row, padding: '2px 0' }}><span>Discount</span><span>-{data.discountAmount.toFixed(2)}</span></div>
-        <div style={{ ...row, padding: '2px 0' }}><span>CGST</span><span>{data.cgst.toFixed(2)}</span></div>
-        <div style={{ ...row, padding: '2px 0' }}><span>SGST</span><span>{data.sgst.toFixed(2)}</span></div>
+        {data.isInterState ? (
+          <div style={{ ...row, padding: '2px 0' }}><span>IGST</span><span>{data.igst.toFixed(2)}</span></div>
+        ) : (
+          <>
+            <div style={{ ...row, padding: '2px 0' }}><span>CGST</span><span>{data.cgst.toFixed(2)}</span></div>
+            <div style={{ ...row, padding: '2px 0' }}><span>SGST</span><span>{data.sgst.toFixed(2)}</span></div>
+          </>
+        )}
         <div style={{ ...row, padding: '2px 0' }}><span>Round Off</span><span>+{data.roundOff.toFixed(2)}</span></div>
       </div>
       <div style={{ ...row, fontSize: 14, fontWeight: 700, borderTop: '1px dashed #000', borderBottom: '3px double #000', padding: '5px 0', marginTop: 4 }}>

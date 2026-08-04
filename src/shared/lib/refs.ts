@@ -4,7 +4,7 @@
  * populated on getPurchaseOrder but not on listPurchaseOrders' items). These
  * helpers normalize either shape for display.
  */
-type Ref<T> = string | (T & { _id: string });
+export type Ref<T> = string | (T & { _id: string });
 
 export const refId = <T>(ref: Ref<T>): string => (typeof ref === 'string' ? ref : ref._id);
 

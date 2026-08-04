@@ -4,6 +4,8 @@
 // forbids it, since real enums emit runtime code) — `as const` objects give
 // the same `Role.OWNER` call-site ergonomics while staying type-erasable.
 
+import type { Ref } from '@/shared/lib/refs';
+
 export const Role = {
   OWNER: 'owner',
   ADMIN: 'admin',
@@ -399,7 +401,11 @@ export interface Invoice {
   businessId: string;
   branchId: string;
   invNo?: string;
-  customerId?: string;
+  // Populated with { name, phone, customerId } by both findMany and findById
+  // on the backend (invoice.repo.ts) — never just a bare ObjectId string in
+  // practice, but typed as a Ref since that's the codebase-wide convention
+  // for fields the API sometimes returns unpopulated.
+  customerId?: Ref<{ name: string; phone: string; customerId?: string }>;
   items: InvoiceItem[];
   subtotal: number;
   discountAmount: number;

@@ -57,7 +57,10 @@ export default function HalfPageCompact({ data }: { data: SampleInvoice }) {
         <div style={{ width: 230, fontSize: 10.5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Subtotal</span><span>{r(data.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Discount</span><span>-{r(data.discountAmount)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>CGST + SGST</span><span>{r(data.cgst + data.sgst)}</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+            <span>{data.isInterState ? 'IGST' : 'CGST + SGST'}</span>
+            <span>{r(data.isInterState ? data.igst : data.cgst + data.sgst)}</span>
+          </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Round Off</span><span>+{r(data.roundOff)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${INK}`, marginTop: 3, paddingTop: 4, fontSize: 13, fontWeight: 800 }}>
             <span>Total</span><span>{r(data.grandTotal)}</span>

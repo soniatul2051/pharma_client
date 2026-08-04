@@ -1,4 +1,4 @@
-import React, { useState, type ComponentType } from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Eye } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -8,36 +8,8 @@ import { useSessionStore } from '@/features/auth/store/sessionStore';
 import type { InvoiceTemplateKey } from '@/shared/types';
 import * as businessApi from '@/features/business/api/business.api';
 import { businessQueryOptions } from './BusinessInformation';
-import { SAMPLE_INVOICE, type SampleInvoice } from '../invoice-templates/sampleData';
-import ClassicCorporate from '../invoice-templates/ClassicCorporate';
-import MinimalistModern from '../invoice-templates/MinimalistModern';
-import PharmaMedicalGreen from '../invoice-templates/PharmaMedicalGreen';
-import BoldGradient from '../invoice-templates/BoldGradient';
-import ThermalReceipt80mm from '../invoice-templates/ThermalReceipt80mm';
-import ElegantLetterhead from '../invoice-templates/ElegantLetterhead';
-import A4LandscapeWholesale from '../invoice-templates/A4LandscapeWholesale';
-import HalfPageCompact from '../invoice-templates/HalfPageCompact';
-
-interface TemplateMeta {
-  label: string;
-  description: string;
-  printWidth: number;
-  category: 'gst' | 'pos';
-  Component: ComponentType<{ data: SampleInvoice }>;
-}
-
-const TEMPLATES: Record<InvoiceTemplateKey, TemplateMeta> = {
-  'classic-corporate': { label: 'Classic Corporate', description: 'Navy banner header with meta strip & signature block.', printWidth: 794, category: 'gst', Component: ClassicCorporate },
-  'minimalist-modern': { label: 'Minimalist Modern', description: 'Clean spacious layout with a teal accent.', printWidth: 794, category: 'gst', Component: MinimalistModern },
-  'pharma-green': { label: 'Pharma Medical Green', description: 'Medical-themed green design with an Rx badge for prescription items.', printWidth: 794, category: 'gst', Component: PharmaMedicalGreen },
-  'bold-gradient': { label: 'Bold Gradient', description: 'Purple-to-blue gradient hero with a floating summary card.', printWidth: 794, category: 'gst', Component: BoldGradient },
-  'elegant-letterhead': { label: 'Elegant Letterhead', description: 'Formal serif letterhead with a double-rule border.', printWidth: 794, category: 'gst', Component: ElegantLetterhead },
-  'thermal-80mm': { label: 'Thermal Receipt (80mm)', description: 'Monospace POS receipt format for thermal printers.', printWidth: 302, category: 'pos', Component: ThermalReceipt80mm },
-  'a4-wholesale': { label: 'A4 Wholesale (Landscape)', description: 'Wide B2B format with MRP, trade rate & scheme discount columns for distributor billing.', printWidth: 1123, category: 'gst', Component: A4LandscapeWholesale },
-  'half-page-compact': { label: 'Half-Page Compact', description: 'Short, dense retail format for quick counter sales.', printWidth: 794, category: 'gst', Component: HalfPageCompact },
-};
-
-const TEMPLATE_ORDER: InvoiceTemplateKey[] = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact', 'thermal-80mm'];
+import { SAMPLE_INVOICE } from '../invoice-templates/sampleData';
+import { TEMPLATES, TEMPLATE_ORDER, DEFAULT_TEMPLATE_KEY } from '../invoice-templates/registry';
 
 // Cards render at ~330px wide (lg:grid-cols-3) — scale each template so its
 // print width fills that consistently, whatever its native width is (A4
@@ -92,7 +64,7 @@ export const InvoiceTemplates: React.FC = () => {
   const [previewKey, setPreviewKey] = useState<InvoiceTemplateKey | null>(null);
   const [filter, setFilter] = useState<'all' | 'gst' | 'pos'>('all');
 
-  const savedKey: InvoiceTemplateKey = business?.invoiceTemplateKey ?? 'classic-corporate';
+  const savedKey: InvoiceTemplateKey = business?.invoiceTemplateKey ?? DEFAULT_TEMPLATE_KEY;
   const filteredKeys = TEMPLATE_ORDER.filter((k) => filter === 'all' || TEMPLATES[k].category === filter);
 
   const saveMutation = useMutation({

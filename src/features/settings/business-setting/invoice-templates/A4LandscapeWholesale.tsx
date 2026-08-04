@@ -75,8 +75,14 @@ export default function A4LandscapeWholesale({ data }: { data: SampleInvoice }) 
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>Gross Value</span><span>{r(data.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>Discount + Scheme</span><span>-{r(data.discountAmount)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>Taxable Value</span><span>{r(taxable)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>CGST</span><span>{r(data.cgst)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>SGST</span><span>{r(data.sgst)}</span></div>
+          {data.isInterState ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>IGST</span><span>{r(data.igst)}</span></div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>CGST</span><span>{r(data.cgst)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>SGST</span><span>{r(data.sgst)}</span></div>
+            </>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>Round Off</span><span>+{r(data.roundOff)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${ACCENT}`, marginTop: 6, paddingTop: 8, fontSize: 15, fontWeight: 800, color: ACCENT }}>
             <span>Net Payable</span><span>{r(data.grandTotal)}</span>

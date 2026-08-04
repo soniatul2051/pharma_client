@@ -72,7 +72,10 @@ export default function MinimalistModern({ data }: { data: SampleInvoice }) {
         <div style={{ width: 260, fontSize: 12.5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}><span>Subtotal</span><span>{r(data.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}><span>Discount</span><span>−{r(data.discountAmount)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}><span>CGST + SGST</span><span>{r(data.cgst + data.sgst)}</span></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}>
+            <span>{data.isInterState ? 'IGST' : 'CGST + SGST'}</span>
+            <span>{r(data.isInterState ? data.igst : data.cgst + data.sgst)}</span>
+          </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}><span>Round off</span><span>+{r(data.roundOff)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #111', marginTop: 8, paddingTop: 10, fontSize: 18, fontWeight: 600, color: '#111' }}>
             <span>Total</span><span>{r(data.grandTotal)}</span>

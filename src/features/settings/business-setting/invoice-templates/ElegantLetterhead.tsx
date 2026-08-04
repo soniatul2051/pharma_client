@@ -70,8 +70,14 @@ export default function ElegantLetterhead({ data }: { data: SampleInvoice }) {
         <div style={{ width: 290, fontSize: 12.5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Subtotal</span><span>{r(data.subtotal)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Less: Discount</span><span>−{r(data.discountAmount)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Add: CGST</span><span>{r(data.cgst)}</span></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Add: SGST</span><span>{r(data.sgst)}</span></div>
+          {data.isInterState ? (
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Add: IGST</span><span>{r(data.igst)}</span></div>
+          ) : (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Add: CGST</span><span>{r(data.cgst)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Add: SGST</span><span>{r(data.sgst)}</span></div>
+            </>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Round Off</span><span>+{r(data.roundOff)}</span></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `3px double ${GOLD}`, marginTop: 8, paddingTop: 10, fontSize: 17, fontWeight: 700, color: '#4a3c22' }}>
             <span>Total Payable</span><span>{r(data.grandTotal)}</span>

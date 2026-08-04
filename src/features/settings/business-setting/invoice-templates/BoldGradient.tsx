@@ -73,7 +73,10 @@ export default function BoldGradient({ data }: { data: SampleInvoice }) {
           <div style={{ width: 280, fontSize: 12.5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}><span>Subtotal</span><span>{r(data.subtotal)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}><span>Discount</span><span>-{r(data.discountAmount)}</span></div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}><span>CGST + SGST</span><span>{r(data.cgst + data.sgst)}</span></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}>
+              <span>{data.isInterState ? 'IGST' : 'CGST + SGST'}</span>
+              <span>{r(data.isInterState ? data.igst : data.cgst + data.sgst)}</span>
+            </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}><span>Round Off</span><span>+{r(data.roundOff)}</span></div>
             <div style={{ background: GRADIENT, color: '#fff', borderRadius: 8, marginTop: 8, padding: '12px 14px', fontSize: 17, fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
               <span>Grand Total</span><span>{r(data.grandTotal)}</span>

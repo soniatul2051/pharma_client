@@ -1,0 +1,74 @@
+import type { SampleInvoice } from '@/features/settings/business-setting/invoice-templates/sampleData';
+import { PAYMENT_MODE_LABELS, type Business, type Invoice } from '@/shared/types';
+import { amountInWords } from './numberToWords';
+
+const formatAddress = (b: Business): string => {
+  const a = b.address;
+  if (!a) return '';
+  return [a.addressLine, a.city, a.state, a.pinCode].filter(Boolean).join(', ');
+};
+
+const PAYMENT_STATUS_LABEL: Record<Invoice['status'], string> = {
+  paid: 'PAID IN FULL',
+  partial: 'PARTIALLY PAID',
+  unpaid: 'UNPAID',
+  cancelled: 'CANCELLED',
+};
+
+/** Maps a real Invoice (+ the business that issued it) into the shape every
+ *  print template component expects. Batch expiry and HSN code aren't stored
+ *  on the invoice line item itself, so those two columns print as "—" —
+ *  everything else is real invoice data. */
+export function invoiceToTemplateData(invoice: Invoice, business: Business): SampleInvoice {
+  const createdAt = new Date(invoice.createdAt);
+  const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
+
+  return {
+    invNo: invoice.invNo ?? '—',
+    date: createdAt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+    time: createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+    business: {
+      name: business.businessName,
+      tagline: '',
+      address: formatAddress(business),
+      phone: business.phone ?? '',
+      gstin: business.gstin ?? '',
+      drugLicenseRetail: business.drugLicenseNo ?? '',
+      drugLicenseWholesale: '',
+      upiId: business.bankDetails?.upiId ?? '',
+      bankName: business.bankDetails?.bankName ?? '',
+      accountHolderName: business.bankDetails?.accountHolderName ?? '',
+      accountNumber: business.bankDetails?.accountNumber ?? '',
+      ifscCode: business.bankDetails?.ifscCode ?? '',
+    },
+    customer: {
+      name: customer?.name ?? 'Walk-in Customer',
+      phone: customer?.phone ?? '',
+      doctorRef: '',
+    },
+    cashier: '',
+    paymentMode: invoice.paymentSplits.length > 0 ? invoice.paymentSplits.map((p) => PAYMENT_MODE_LABELS[p.mode]).join(' + ') : '—',
+    paymentStatus: PAYMENT_STATUS_LABEL[invoice.status],
+    items: invoice.items.map((it) => ({
+      name: it.medicineName,
+      batchNo: it.batchNo,
+      expiry: '—',
+      hsnCode: '—',
+      quantity: it.quantity,
+      rate: it.rate,
+      discountPercent: it.discountPct,
+      gstPercent: it.gstPercent,
+      amount: it.lineTotal,
+    })),
+    subtotal: invoice.subtotal,
+    discountAmount: invoice.discountAmount + invoice.loyaltyDiscount,
+    cgst: invoice.cgstTotal,
+    sgst: invoice.sgstTotal,
+    igst: invoice.igstTotal,
+    isInterState: invoice.isInterState,
+    roundOff: 0,
+    grandTotal: invoice.grandTotal,
+    amountInWords: amountInWords(invoice.grandTotal),
+    terms: 'Medicines once sold will not be taken back or exchanged. Please check expiry date before use. Store as per label instructions.',
+  };
+}

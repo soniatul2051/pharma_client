@@ -48,8 +48,12 @@ export interface SampleInvoice {
   items: SampleInvoiceItem[];
   subtotal: number;
   discountAmount: number;
+  // Intra-state sales carry cgst+sgst (igst 0); inter-state sales carry igst
+  // (cgst/sgst 0) — isInterState picks which row(s) a template renders.
   cgst: number;
   sgst: number;
+  igst: number;
+  isInterState: boolean;
   roundOff: number;
   grandTotal: number;
   amountInWords: string;
@@ -95,6 +99,8 @@ export const SAMPLE_INVOICE: SampleInvoice = {
   discountAmount: 12.6,
   cgst: 15.71,
   sgst: 15.71,
+  igst: 0,
+  isInterState: false,
   roundOff: 0.18,
   grandTotal: 325.0,
   amountInWords: 'Three Hundred Twenty-Five Rupees Only',
