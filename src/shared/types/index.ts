@@ -43,6 +43,9 @@ export const OptionalModule = {
   ASSETS_COLD_CHAIN: 'assetsColdChain',
   ONLINE_STORE_SFA: 'onlineStoreSfa',
   STOCK_TRANSFERS: 'stockTransfers',
+  SCHEMES: 'schemes',
+  WHOLESALE: 'wholesale',
+  INTEGRATION_HUB: 'integrationHub',
 } as const;
 export type OptionalModule = (typeof OptionalModule)[keyof typeof OptionalModule];
 
@@ -60,6 +63,9 @@ export const OPTIONAL_MODULE_CATALOG: OptionalModuleMeta[] = [
   { key: OptionalModule.ASSETS_COLD_CHAIN, label: 'Asset & Cold-Chain', description: 'Equipment register and temperature-sensor tracking for vaccines/insulin.' },
   { key: OptionalModule.ONLINE_STORE_SFA, label: 'Online Store & Field Sales', description: 'Customer online ordering and field-rep visit logging.' },
   { key: OptionalModule.STOCK_TRANSFERS, label: 'Inter-Branch Stock Transfers', description: 'Only relevant once you operate more than one branch.' },
+  { key: OptionalModule.SCHEMES, label: 'Schemes & Offers', description: 'Buy-X-get-Y and quantity-slab promotional pricing, applied automatically at billing.' },
+  { key: OptionalModule.WHOLESALE, label: 'Wholesale & Distribution', description: 'Distributor/B2B billing, bulk pricing tiers, credit limits, and salesman commission tracking.' },
+  { key: OptionalModule.INTEGRATION_HUB, label: 'Third-Party ERP/CRM Sync', description: 'Sync data with Marg ERP 9+, Tally, Busy, Vyapar, or any other system via the Integration Hub.' },
 ];
 
 export const ALL_OPTIONAL_MODULES: OptionalModule[] = OPTIONAL_MODULE_CATALOG.map((m) => m.key);
@@ -306,6 +312,8 @@ export interface Medicine {
   expiryAlertDays: number;
   rackLocation?: string;
   barcode?: string;
+  wholesalePrice?: number;
+  wholesaleMinQty?: number;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -426,6 +434,8 @@ export interface Customer {
   totalOrders: number;
   totalSpent: number;
   tags: string[];
+  isWholesale: boolean;
+  creditLimit?: number;
   referredBy?: string;
   insurancePolicy?: InsurancePolicy;
   isActive: boolean;
@@ -499,12 +509,41 @@ export interface InvoiceItem {
   rate: number;
   costPrice: number;
   discountPct: number;
+  schemeName?: string;
   gstPercent: number;
   taxableValue: number;
   cgstAmount: number;
   sgstAmount: number;
   igstAmount: number;
   lineTotal: number;
+}
+
+export const SchemeType = {
+  BUY_X_GET_Y: 'buy_x_get_y',
+  SLAB_DISCOUNT: 'slab_discount',
+} as const;
+export type SchemeType = (typeof SchemeType)[keyof typeof SchemeType];
+
+export interface SchemeSlab {
+  minQty: number;
+  discountPct: number;
+}
+
+export interface Scheme {
+  _id: string;
+  businessId: string;
+  name: string;
+  type: SchemeType;
+  medicineId?: Ref<{ name: string }>;
+  category?: string;
+  buyQty?: number;
+  freeQty?: number;
+  slabs: SchemeSlab[];
+  startDate?: string;
+  endDate?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface Invoice {
@@ -539,9 +578,32 @@ export interface Invoice {
   notes?: string;
   irn?: string;
   qrCode?: string;
+  isWholesale: boolean;
+  salesmanId?: Ref<{ userId: Ref<{ name: string }> }>;
+  commissionAmount?: number;
+  creditLimitOverrideReason?: string;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Salesman {
+  _id: string;
+  businessId: string;
+  userId: Ref<{ name: string; email?: string; phone?: string }>;
+  commissionRulePct: number;
+  assignedRoute?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommissionReportRow {
+  salesmanId: string;
+  name: string;
+  invoiceCount: number;
+  totalSales: number;
+  totalCommission: number;
 }
 
 export interface SalesReturnItem {
@@ -1011,4 +1073,108 @@ export interface LedgerEntry {
   amount: number;
   status?: string;
   balance: number;
+}
+
+// ── Integration Hub (SRS §3.21) ─────────────────────────────────────────────
+
+export const SyncSystemType = {
+  MARG: 'marg',
+  MARGBOOKS: 'margbooks',
+  TALLY: 'tally',
+  BUSY: 'busy',
+  VYAPAR: 'vyapar',
+  OTHER: 'other',
+} as const;
+export type SyncSystemType = (typeof SyncSystemType)[keyof typeof SyncSystemType];
+
+export const SyncConnectorType = {
+  API_NATIVE: 'api',
+  LOCAL_AGENT: 'localAgent',
+  FILE_DROP: 'fileDrop',
+} as const;
+export type SyncConnectorType = (typeof SyncConnectorType)[keyof typeof SyncConnectorType];
+
+export const SyncConnectionStatus = {
+  PENDING: 'pending',
+  ACTIVE: 'active',
+  ERROR: 'error',
+  DISABLED: 'disabled',
+} as const;
+export type SyncConnectionStatus = (typeof SyncConnectionStatus)[keyof typeof SyncConnectionStatus];
+
+export const SyncDirection = {
+  INBOUND: 'inbound',
+  OUTBOUND: 'outbound',
+  TWO_WAY: 'twoWay',
+} as const;
+export type SyncDirection = (typeof SyncDirection)[keyof typeof SyncDirection];
+
+export const SyncOwner = {
+  EXTERNAL: 'external',
+  PHARMACORE: 'pharmacore',
+} as const;
+export type SyncOwner = (typeof SyncOwner)[keyof typeof SyncOwner];
+
+export type CdmEntityType = 'item' | 'stockLevel' | 'customer' | 'invoice' | 'payment' | 'supplier' | 'purchaseOrder';
+
+export interface SyncConnection {
+  _id: string;
+  businessId: string;
+  name: string;
+  systemType: SyncSystemType;
+  connectorType: SyncConnectorType;
+  status: SyncConnectionStatus;
+  pairingCode?: string;
+  lastSyncedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SyncPolicy {
+  _id: string;
+  connectionId: string;
+  entityType: CdmEntityType;
+  direction: SyncDirection;
+  ownerSystem: SyncOwner;
+  autoResolve: boolean;
+}
+
+export interface ConnectionStatus {
+  status: SyncConnectionStatus;
+  lastSyncedAt?: string;
+  recordCount: number;
+  errorCount: number;
+  pendingConflicts: number;
+}
+
+export interface SyncLogEntry {
+  _id: string;
+  connectionId: string;
+  entityType: CdmEntityType;
+  externalId: string;
+  action: 'create' | 'update' | 'skip' | 'conflict' | 'error';
+  outcome: string;
+  timestamp: string;
+}
+
+export interface SyncConflictEntry {
+  _id: string;
+  businessId: string;
+  connectionId: string;
+  entityType: CdmEntityType;
+  externalId: string;
+  internalId?: string;
+  externalValue: Record<string, unknown>;
+  internalValue?: Record<string, unknown>;
+  detectedAt: string;
+  status: 'pending' | 'resolved';
+  resolution?: 'kept_external' | 'kept_internal' | 'custom';
+}
+
+export interface FileImportSummary {
+  total: number;
+  created: number;
+  updated: number;
+  skipped: number;
+  conflicts: number;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Trash2, Plus, ShoppingCart, CheckCircle2, X, LayoutGrid, List,
   Clock, PauseCircle, Printer, MessageCircle, Mail, UserPlus,
@@ -18,12 +18,18 @@ import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as customerApi from '@/features/customer/api/customer.api';
 import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import type { InvoiceItemInput } from '@/features/invoice/api/invoice.api';
+import * as schemeApi from '@/features/scheme/api/scheme.api';
+import { enqueueOfflineInvoice } from '@/shared/lib/offlineQueue';
 import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
 import { refId } from '@/shared/lib/refs';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
+// Mirrors scheme.service.ts combineDiscountPct — a manual line discount and a
+// scheme discount stack multiplicatively, not additively, so the POS preview
+// never disagrees with what the server actually bills.
+const combineDiscountPct = (manualPct: number, schemePct: number) => round2(100 * (1 - (1 - manualPct / 100) * (1 - schemePct / 100)));
 const NARCOTIC_SCHEDULES: string[] = [ScheduleType.H1, ScheduleType.X, ScheduleType.NARCOTIC];
 const OVERRIDE_ROLES: string[] = [Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN];
 
@@ -71,6 +77,7 @@ export const Billing: React.FC = () => {
   const [heldBillsOpen, setHeldBillsOpen] = useState(false);
   const [error, setError] = useState('');
   const [completedInvoice, setCompletedInvoice] = useState<Invoice | null>(null);
+  const [offlineQueuedAt, setOfflineQueuedAt] = useState<string | null>(null);
 
   const { data: medResults } = useQuery({
     queryKey: ['pos-medicine-search', medSearch],
@@ -95,6 +102,23 @@ export const Billing: React.FC = () => {
     queryFn: () => invoiceApi.listInvoices({ branchId: activeBranchId, status: 'draft', limit: 50 }),
     enabled: heldBillsOpen && !!activeBranchId,
   });
+
+  // Live scheme preview per cart line — without this, a buy-X-get-Y/slab scheme
+  // only shows up after the sale is submitted, so the cashier would quote/collect
+  // the wrong cash amount from the customer at the counter.
+  const schemePreviews = useQueries({
+    queries: cart.map((l) => ({
+      queryKey: ['pos-scheme-preview', l.medicine._id, l.quantity, l.medicine.category],
+      queryFn: () => schemeApi.previewScheme(l.medicine._id, l.quantity, l.medicine.category),
+      enabled: l.quantity >= 1,
+      staleTime: 30_000,
+    })),
+  });
+  const schemeByLineKey = new Map(cart.map((l, i) => [l.key, schemePreviews[i]?.data ?? null]));
+  const effectiveDiscountPct = (l: CartLine) => {
+    const scheme = schemeByLineKey.get(l.key);
+    return scheme ? combineDiscountPct(l.discountPct, scheme.discountPct) : l.discountPct;
+  };
 
   const addToCart = async (medicine: Medicine) => {
     let previewRate = 0;
@@ -124,9 +148,9 @@ export const Billing: React.FC = () => {
 
   const removeLine = (key: string) => setCart((prev) => prev.filter((l) => l.key !== key));
 
-  const lineTaxable = (l: CartLine) => l.previewRate * l.quantity * (1 - l.discountPct / 100);
+  const lineTaxable = (l: CartLine) => l.previewRate * l.quantity * (1 - effectiveDiscountPct(l) / 100);
   const subtotal = cart.reduce((s, l) => s + l.previewRate * l.quantity, 0);
-  const discountTotal = cart.reduce((s, l) => s + l.previewRate * l.quantity * (l.discountPct / 100), 0);
+  const discountTotal = cart.reduce((s, l) => s + l.previewRate * l.quantity * (effectiveDiscountPct(l) / 100), 0);
   const gstTotal = cart.reduce((s, l) => s + (lineTaxable(l) * l.medicine.gstPercent) / 100, 0);
   const previewGrandTotal = subtotal - discountTotal + gstTotal;
   // Mirrors the server's redemption cap (loyalty.service.ts calculateRedemption,
@@ -187,6 +211,7 @@ export const Billing: React.FC = () => {
     setOverrideReason('');
     setResumingDraftId(null);
     setCompletedInvoice(null);
+    setOfflineQueuedAt(null);
   };
 
   const cartToItems = (): InvoiceItemInput[] =>
@@ -214,8 +239,23 @@ export const Billing: React.FC = () => {
     }
     setError('');
     setSubmitting(true);
+    const splits = paymentSplits.filter((p) => p.amount > 0);
+    // FR-19.6: a fresh sale (not a held-draft resume, which needs the server's
+    // own draft record) can be queued locally when there's no connectivity at
+    // checkout, instead of losing the sale — see offlineQueue.ts.
+    const newSalePayload: invoiceApi.CreateInvoiceInput = {
+      branchId: activeBranchId,
+      customerId: customer?._id,
+      items: cartToItems(),
+      paymentSplits: splits,
+      prescriptionRef: prescriptionRef || undefined,
+      allowExpiredOverride: allowExpiredOverride || undefined,
+      overrideReason: overrideReason || undefined,
+      redeemLoyaltyPoints: redeemPoints || undefined,
+      roundOff: roundOff || undefined,
+      notes: notes || undefined,
+    };
     try {
-      const splits = paymentSplits.filter((p) => p.amount > 0);
       const invoice = resumingDraftId
         ? await invoiceApi.confirmDraftInvoice(resumingDraftId, {
             paymentSplits: splits,
@@ -224,23 +264,19 @@ export const Billing: React.FC = () => {
             redeemLoyaltyPoints: redeemPoints || undefined,
             roundOff: roundOff || undefined,
           })
-        : await invoiceApi.createInvoice({
-            branchId: activeBranchId,
-            customerId: customer?._id,
-            items: cartToItems(),
-            paymentSplits: splits,
-            prescriptionRef: prescriptionRef || undefined,
-            allowExpiredOverride: allowExpiredOverride || undefined,
-            overrideReason: overrideReason || undefined,
-            redeemLoyaltyPoints: redeemPoints || undefined,
-            roundOff: roundOff || undefined,
-            notes: notes || undefined,
-          });
+        : await invoiceApi.createInvoice(newSalePayload);
       setCompletedInvoice(invoice);
       queryClient.invalidateQueries({ queryKey: ['pos-held-bills'] });
       toast.success('Sale completed');
     } catch (err) {
-      setError(apiErrorMessage(err, 'Could not complete the sale.'));
+      const axiosErr = err as { response?: unknown };
+      if (!resumingDraftId && (!navigator.onLine || !axiosErr.response)) {
+        enqueueOfflineInvoice(newSalePayload);
+        setOfflineQueuedAt(new Date().toISOString());
+        toast.success('No connection — sale saved offline and will sync automatically.');
+      } else {
+        setError(apiErrorMessage(err, 'Could not complete the sale.'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -384,6 +420,26 @@ export const Billing: React.FC = () => {
     const subject = `Invoice ${completedInvoice.invNo ?? ''}`;
     window.location.href = `mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage(completedInvoice))}`;
   };
+
+  if (offlineQueuedAt) {
+    return (
+      <div className="max-w-lg mx-auto py-10">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
+          <div className="inline-flex h-14 w-14 rounded-full bg-amber-50 text-amber-600 items-center justify-center border border-amber-200 mx-auto">
+            <CheckCircle2 className="h-7 w-7" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">Sale Saved Offline</h2>
+            <p className="text-sm text-slate-400 mt-1">No connection right now — this sale is queued and will sync automatically once you're back online.</p>
+          </div>
+          <Badge tone="amber">Pending sync</Badge>
+          <Button onClick={resetSale} className="w-full">
+            Start New Sale
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (completedInvoice) {
     return (
@@ -553,6 +609,11 @@ export const Billing: React.FC = () => {
                           <td className="px-3 py-2.5">
                             <div className="font-semibold text-slate-800">{l.medicine.name}</div>
                             <div className="text-[11px] text-slate-400">GST {l.medicine.gstPercent}% · {l.medicine.scheduleType}</div>
+                            {schemeByLineKey.get(l.key) && (
+                              <div className="text-[10px] font-bold text-emerald-600 mt-0.5">
+                                {schemeByLineKey.get(l.key)!.schemeName} applied
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 w-20">
                             <Input

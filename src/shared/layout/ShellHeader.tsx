@@ -4,6 +4,7 @@ import { Menu, Search } from 'lucide-react';
 import { getBreadcrumbLabel, getNavigationLink } from '@/app/navigation';
 import { NotificationDropdown } from './NotificationDropdown';
 import { AccountDropdown } from './AccountDropdown';
+import { OfflineSyncBadge } from './OfflineSyncBadge';
 
 interface Props {
   onMobileMenuOpen: () => void;
@@ -53,6 +54,7 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
           />
         </div>
 
+        <OfflineSyncBadge />
         <NotificationDropdown />
         <AccountDropdown />
       </div>

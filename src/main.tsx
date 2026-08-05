@@ -15,3 +15,14 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// FR-19.6: PWA app-shell caching + offline tolerance (see public/sw.js).
+// Registered post-load so it never competes with the initial page render.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Offline queueing (shared/lib/offlineQueue.ts) still works without the
+      // service worker — this only affects whether the app shell itself loads offline.
+    });
+  });
+}

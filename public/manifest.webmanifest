@@ -1,0 +1,13 @@
+{
+  "name": "PharmaCore ERP",
+  "short_name": "PharmaCore",
+  "description": "Pharmacy ERP & CRM — billing, inventory, and compliance.",
+  "start_url": "/billing",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#4F46E5",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

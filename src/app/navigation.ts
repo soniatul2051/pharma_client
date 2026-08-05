@@ -22,6 +22,10 @@ import {
   Settings,
   LifeBuoy,
   DatabaseBackup,
+  Tag,
+  Landmark,
+  UserRoundCog,
+  Network,
 } from 'lucide-react';
 import { Role, OptionalModule } from '@/shared/types';
 
@@ -53,6 +57,9 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Customers', key: 'customers', path: '/customers', icon: Users, roles: [...ALL_ROLES], group: 'Sales' },
   { name: 'Insurance Claims', key: 'insuranceClaims', path: '/insurance-claims', icon: ShieldPlus, roles: FINANCE_ROLES, group: 'Sales', optionalModule: OptionalModule.INSURANCE },
   { name: 'Online Store & SFA', key: 'onlineStore', path: '/online-store', icon: Store, roles: [...MANAGEMENT_ROLES, Role.FIELD_REP], group: 'Sales', optionalModule: OptionalModule.ONLINE_STORE_SFA },
+  { name: 'Schemes & Offers', key: 'schemes', path: '/schemes', icon: Tag, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.SCHEMES },
+  { name: 'Wholesale Billing', key: 'wholesale', path: '/wholesale', icon: Landmark, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
+  { name: 'Salesmen', key: 'salesmen', path: '/salesmen', icon: UserRoundCog, roles: MANAGEMENT_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
 
   { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory' },
   { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS },
@@ -74,6 +81,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Users', key: 'users', path: '/users', icon: UserCog, roles: MANAGEMENT_ROLES, group: 'Organization' },
   { name: 'Support Tickets', key: 'support', path: '/support', icon: LifeBuoy, roles: [...ALL_ROLES], group: 'Organization' },
   { name: 'System Admin', key: 'systemAdmin', path: '/admin', icon: DatabaseBackup, roles: [Role.OWNER, Role.SUPER_ADMIN], group: 'Organization' },
+  { name: 'Integration Hub', key: 'integrations', path: '/integrations', icon: Network, roles: MANAGEMENT_ROLES, group: 'Organization', optionalModule: OptionalModule.INTEGRATION_HUB },
   { name: 'Settings', key: 'settings', path: '/settings', icon: Settings, roles: MANAGEMENT_ROLES, group: 'Organization' },
 ];
 

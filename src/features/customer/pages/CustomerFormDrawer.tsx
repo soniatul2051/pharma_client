@@ -28,6 +28,7 @@ const emptyForm: CustomerInput = {
   communicationPreferences: { email: true, sms: true, whatsapp: true },
   notes: '',
   referralCode: '',
+  isWholesale: false,
 };
 
 interface Props {
@@ -56,6 +57,8 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
           documents: customer.documents ?? { gstNumber: '', panNumber: '', aadhaarNumber: '' },
           communicationPreferences: customer.communicationPreferences ?? { email: true, sms: true, whatsapp: true },
           notes: customer.notes ?? '',
+          isWholesale: customer.isWholesale,
+          creditLimit: customer.creditLimit,
         }
       : emptyForm,
   );
@@ -269,6 +272,29 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
               <Input value={form.documents?.aadhaarNumber} onChange={(e) => setDocument('aadhaarNumber', e.target.value)} />
             </FormField>
           </div>
+        </div>
+
+        <div>
+          <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Wholesale / Distribution</h3>
+          <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer mb-3">
+            <input
+              type="checkbox"
+              checked={!!form.isWholesale}
+              onChange={(e) => setField('isWholesale', e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+            />
+            <span className="text-xs font-semibold text-slate-700">Wholesale / sub-stockist account</span>
+          </label>
+          {form.isWholesale && (
+            <FormField label="Credit Limit" hint="Leave blank for no cap. Further credit sale is blocked once outstanding due would exceed this.">
+              <Input
+                type="number"
+                min={0}
+                value={form.creditLimit ?? ''}
+                onChange={(e) => setField('creditLimit', e.target.value === '' ? undefined : Number(e.target.value))}
+              />
+            </FormField>
+          )}
         </div>
 
         <div>

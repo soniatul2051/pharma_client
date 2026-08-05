@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Printer } from 'lucide-react';
+import { Printer, MessageCircle, Mail, Ban, CreditCard } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
@@ -8,19 +8,24 @@ import { FormField, Input, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
-import type { Invoice } from '@/shared/types';
+import { PAYMENT_MODE_LABELS, type Invoice } from '@/shared/types';
 import * as invoiceApi from '../api/invoice.api';
 import { invoiceToTemplateData } from '../lib/toTemplateData';
 import { printInvoiceTemplate } from '../lib/printInvoice';
+import { CancelInvoiceModal } from '../components/CancelInvoiceModal';
+import { CollectInvoicePaymentModal } from '../components/CollectInvoicePaymentModal';
+import { InvoiceQr } from '@/features/settings/business-setting/invoice-templates/InvoiceQr';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => void }> = ({ invoice, onClose }) => {
+export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => void; onChanged?: () => void }> = ({ invoice, onClose, onChanged }) => {
   const [returning, setReturning] = useState(false);
   const [returnQty, setReturnQty] = useState<Record<string, number>>({});
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [collecting, setCollecting] = useState(false);
 
   const business = useSessionStore((s) => s.business);
 
@@ -32,6 +37,29 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const handlePrint = () => {
     if (!business) return;
     printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(invoice, business));
+  };
+
+  const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
+
+  const shareMessage = [
+    `Invoice: ${invoice.invNo ?? ''}`,
+    `Total: ${currency(invoice.grandTotal)}`,
+    `Paid: ${currency(invoice.paidAmount)}`,
+    ...(invoice.dueAmount > 0 ? [`Due: ${currency(invoice.dueAmount)}`] : []),
+    `Thank you for your business!`,
+  ].join('\n');
+
+  const handleShareWhatsApp = () => {
+    const phone = (customer?.phone ?? '').replace(/\D/g, '');
+    const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
+    const params = new URLSearchParams({ text: shareMessage });
+    if (phone) params.set('phone', phone);
+    window.open(`${base}?${params.toString()}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleShareEmail = () => {
+    const subject = `Invoice ${invoice.invNo ?? ''}`;
+    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`;
   };
 
   const alreadyReturned = (batchId: string) =>
@@ -73,15 +101,29 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
       widthClass="max-w-2xl"
     >
       <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <StatusBadge status={invoice.status} />
             {invoice.isInterState && <Badge tone="purple">Inter-state</Badge>}
             {invoice.irn && <Badge tone="sky">E-Invoice IRN</Badge>}
           </div>
-          <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
-            Print Invoice
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            {invoice.dueAmount > 0 && invoice.status !== 'cancelled' && (
+              <Button variant="secondary" size="sm" icon={CreditCard} onClick={() => setCollecting(true)}>
+                Collect Payment
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp}>WhatsApp</Button>
+            <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
+            <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
+              Print
+            </Button>
+            {invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
+              <Button variant="danger" size="sm" icon={Ban} onClick={() => setCancelling(true)}>
+                Cancel
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -99,7 +141,12 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
                 const maxReturnable = it.quantity - returned;
                 return (
                   <tr key={i}>
-                    <td className="px-3 py-2.5 font-semibold text-slate-700">{it.medicineName}</td>
+                    <td className="px-3 py-2.5 font-semibold text-slate-700">
+                      {it.medicineName}
+                      {it.schemeName && (
+                        <div className="text-[10px] font-semibold text-emerald-600 mt-0.5">{it.schemeName}</div>
+                      )}
+                    </td>
                     <td className="px-3 py-2.5 text-slate-500">{it.batchNo}</td>
                     <td className="px-3 py-2.5 text-slate-600">{it.quantity}{returned > 0 && <span className="text-[10px] text-rose-500 ml-1">(−{returned} returned)</span>}</td>
                     <td className="px-3 py-2.5 text-slate-600">{currency(it.rate)}</td>
@@ -138,6 +185,34 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
           <div className="flex justify-between"><span className="text-slate-500">Paid</span><span>{currency(invoice.paidAmount)}</span></div>
           {invoice.dueAmount > 0 && <div className="flex justify-between text-rose-600 font-semibold"><span>Due</span><span>{currency(invoice.dueAmount)}</span></div>}
         </div>
+
+        {(invoice.paymentSplits.length > 0 || (invoice.dueAmount > 0 && business?.bankDetails?.upiId)) && (
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            {invoice.paymentSplits.length > 0 && (
+              <div className="flex-1 min-w-[200px]">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Payment Details</h3>
+                <div className="space-y-1.5">
+                  {invoice.paymentSplits.map((p, i) => (
+                    <div key={i} className="flex justify-between text-xs bg-white border border-slate-200 rounded-lg p-2.5">
+                      <span className="text-slate-500 font-semibold">{PAYMENT_MODE_LABELS[p.mode]}</span>
+                      <span className="font-semibold text-slate-700">{currency(p.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {invoice.dueAmount > 0 && business?.bankDetails?.upiId && (
+              <div className="bg-white border border-slate-200 rounded-xl p-3">
+                <InvoiceQr
+                  upiId={business.bankDetails.upiId}
+                  payeeName={business.businessName}
+                  amount={invoice.dueAmount}
+                  invNo={invoice.invNo ?? invoice._id}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {returns && returns.length > 0 && (
           <div>
@@ -180,6 +255,22 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
           </div>
         )}
       </div>
+
+      {cancelling && (
+        <CancelInvoiceModal
+          invoice={invoice}
+          onClose={() => setCancelling(false)}
+          onCancelled={() => { setCancelling(false); onChanged?.(); onClose(); }}
+        />
+      )}
+
+      {collecting && (
+        <CollectInvoicePaymentModal
+          invoice={invoice}
+          onClose={() => setCollecting(false)}
+          onCollected={() => { setCollecting(false); onChanged?.(); onClose(); }}
+        />
+      )}
     </Drawer>
   );
 };

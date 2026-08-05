@@ -22,6 +22,8 @@ const emptyForm: CreateMedicineInput = {
   expiryAlertDays: 90,
   rackLocation: '',
   barcode: '',
+  wholesalePrice: undefined,
+  wholesaleMinQty: undefined,
 };
 
 interface Props {
@@ -49,6 +51,8 @@ export const MedicineFormDrawer: React.FC<Props> = ({ medicine, onClose, onSaved
           expiryAlertDays: medicine.expiryAlertDays,
           rackLocation: medicine.rackLocation ?? '',
           barcode: medicine.barcode ?? '',
+          wholesalePrice: medicine.wholesalePrice,
+          wholesaleMinQty: medicine.wholesaleMinQty,
         }
       : emptyForm,
   );
@@ -176,6 +180,25 @@ export const MedicineFormDrawer: React.FC<Props> = ({ medicine, onClose, onSaved
           </FormField>
           <FormField label="Barcode">
             <Input value={form.barcode} onChange={(e) => set('barcode', e.target.value)} placeholder="8901234567890" />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Wholesale Price" hint="Per-unit price for wholesale invoices at/above the qty below">
+            <Input
+              type="number"
+              min={0}
+              value={form.wholesalePrice ?? ''}
+              onChange={(e) => set('wholesalePrice', e.target.value === '' ? undefined : Number(e.target.value))}
+            />
+          </FormField>
+          <FormField label="Wholesale Min Qty">
+            <Input
+              type="number"
+              min={1}
+              value={form.wholesaleMinQty ?? ''}
+              onChange={(e) => set('wholesaleMinQty', e.target.value === '' ? undefined : Number(e.target.value))}
+            />
           </FormField>
         </div>
 

@@ -8,6 +8,10 @@ import { Invoices } from '@/features/invoice';
 import { Suppliers } from '@/features/supplier';
 import { PurchaseOrders } from '@/features/purchase-order';
 import { StockTransfers } from '@/features/stock-transfer';
+import { Schemes } from '@/features/scheme';
+import { WholesaleBilling } from '@/features/wholesale';
+import { Salesmen } from '@/features/salesman';
+import { IntegrationHub } from '@/features/integration';
 import { DoctorsAndPrescriptions } from '@/features/doctor';
 import { Expenses } from '@/features/expense';
 import { Reports } from '@/features/reports';
@@ -44,6 +48,10 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   { path: '/suppliers', element: <Suppliers /> },
   { path: '/purchase-orders', element: <PurchaseOrders /> },
   { path: '/stock-transfers', element: <StockTransfers /> },
+  { path: '/schemes', element: <Schemes /> },
+  { path: '/wholesale', element: <WholesaleBilling /> },
+  { path: '/salesmen', element: <Salesmen /> },
+  { path: '/integrations', element: <IntegrationHub /> },
   { path: '/prescriptions', element: <DoctorsAndPrescriptions /> },
   { path: '/expenses', element: <Expenses /> },
   { path: '/reports', element: <Reports /> },

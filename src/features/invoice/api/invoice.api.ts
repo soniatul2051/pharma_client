@@ -7,12 +7,42 @@ export interface ListInvoicesParams {
   from?: string;
   to?: string;
   status?: string;
+  search?: string;
   page?: number;
   limit?: number;
 }
 
 export const listInvoices = (params: ListInvoicesParams) =>
   unwrap<PaginatedResult<Invoice>>(apiClient.get('/invoices', { params }));
+
+export type InvoiceExportFormat = 'excel' | 'csv' | 'pdf';
+
+export const exportInvoices = async (params: Omit<ListInvoicesParams, 'page' | 'limit'>, format: InvoiceExportFormat) => {
+  const res = await apiClient.get('/invoices/export', { params: { ...params, format }, responseType: 'blob' });
+  return res.data as Blob;
+};
+
+export interface InvoiceImportRow {
+  medicineName: string;
+  quantity: number;
+  discountPct?: number;
+  customerName?: string;
+  customerPhone?: string;
+  paymentMode?: string;
+  amountPaid?: number;
+  prescriptionNo?: string;
+  doctorName?: string;
+  buyerIdProof?: string;
+}
+
+export interface BulkImportResult {
+  created: number;
+  failed: number;
+  errors: { row: number; message: string }[];
+}
+
+export const bulkImportInvoices = (branchId: string, rows: InvoiceImportRow[]) =>
+  unwrap<BulkImportResult>(apiClient.post('/invoices/bulk-import', { branchId, rows }));
 
 export const getInvoice = (id: string) => unwrap<Invoice>(apiClient.get(`/invoices/${id}`));
 
@@ -36,6 +66,10 @@ export interface CreateInvoiceInput {
   redeemLoyaltyPoints?: number;
   roundOff?: number;
   notes?: string;
+  isWholesale?: boolean;
+  salesmanId?: string;
+  allowCreditLimitOverride?: boolean;
+  creditLimitOverrideReason?: string;
 }
 
 export const createInvoice = (payload: CreateInvoiceInput) =>

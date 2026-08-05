@@ -15,6 +15,7 @@ export interface ListCustomersParams {
   search?: string;
   page?: number;
   limit?: number;
+  isWholesale?: boolean;
 }
 
 export const listCustomers = (params: ListCustomersParams) =>
@@ -69,6 +70,8 @@ export interface CustomerInput {
   notes?: string;
   tags?: string[];
   referralCode?: string;
+  isWholesale?: boolean;
+  creditLimit?: number;
 }
 
 export const createCustomer = (payload: CustomerInput) => unwrap<Customer>(apiClient.post('/customers', payload));

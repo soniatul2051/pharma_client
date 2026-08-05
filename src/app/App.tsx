@@ -7,6 +7,7 @@ import { AppShell } from '@/shared/layout/AppShell';
 import { ToastContainer } from '@/shared/ui';
 import { AUTH_ROUTES, PROTECTED_ROUTES } from '@/app/routes';
 import { bootstrapSession } from '@/features/auth/api/session';
+import { RealtimeProvider } from './RealtimeProvider';
 
 // Restores a session from a persisted access token before the router
 // renders, so a page refresh doesn't bounce a logged-in user to /login.
@@ -55,6 +56,7 @@ export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionBootstrap />
+      <RealtimeProvider />
       <ToastContainer />
       <BrowserRouter>
         <Routes>

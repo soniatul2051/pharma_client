@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Package, Snowflake } from 'lucide-react';
+import { Plus, Package, Snowflake, Pencil } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
+import { apiErrorMessage } from '@/shared/lib/apiClient';
+import { toast } from '@/shared/stores/toastStore';
 import { refLabel } from '@/shared/lib/refs';
 import type { Asset, ColdChainLog } from '@/shared/types';
 import * as assetApi from '../api/asset.api';
@@ -15,13 +18,23 @@ type Tab = 'assets' | 'cold-chain';
 
 export const AssetsAndColdChain: React.FC = () => {
   const [tab, setTab] = useState<Tab>('assets');
-  const [showForm, setShowForm] = useState(false);
+  const [formAsset, setFormAsset] = useState<Asset | null | undefined>(undefined);
 
   const { data: assets, isLoading: assetsLoading, refetch } = useQuery({
     queryKey: ['assets'],
     queryFn: () => assetApi.listAssets(),
     enabled: tab === 'assets',
   });
+
+  const handleToggleActive = async (asset: Asset) => {
+    try {
+      await assetApi.updateAsset(asset._id, { isActive: !asset.isActive });
+      toast.success(asset.isActive ? 'Asset deactivated' : 'Asset reactivated');
+      refetch();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not update this asset.'));
+    }
+  };
 
   const { data: logs, isLoading: logsLoading } = useQuery({
     queryKey: ['cold-chain-logs'],
@@ -35,6 +48,32 @@ export const AssetsAndColdChain: React.FC = () => {
     { key: 'maintenance', header: 'Maintenance', render: (a) => a.maintenanceSchedule || '—' },
     { key: 'next', header: 'Next Maintenance', render: (a) => a.nextMaintenanceDate ? new Date(a.nextMaintenanceDate).toLocaleDateString('en-IN') : '—' },
     { key: 'status', header: 'Status', render: (a) => <Badge tone={a.isActive ? 'emerald' : 'slate'}>{a.isActive ? 'Active' : 'Inactive'}</Badge> },
+    {
+      key: 'actions',
+      header: '',
+      render: (a) => (
+        <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <button
+            onClick={() => setFormAsset(a)}
+            title="Edit"
+            className="p-1.5 rounded-md border transition hover:opacity-85"
+            style={{ background: 'var(--surface)', borderColor: 'var(--border)', color: 'var(--body)' }}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <RowActionsMenu
+            actions={[
+              {
+                label: a.isActive ? 'Deactivate' : 'Reactivate',
+                icon: <Package className="w-3.5 h-3.5" />,
+                onClick: () => handleToggleActive(a),
+                variant: a.isActive ? 'danger' : 'success',
+              },
+            ]}
+          />
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -42,7 +81,7 @@ export const AssetsAndColdChain: React.FC = () => {
       <PageHeader
         title="Assets & Cold-Chain"
         subtitle="Equipment register, maintenance schedule, and cold-chain temperature monitoring"
-        actions={tab === 'assets' ? <Button icon={Plus} onClick={() => setShowForm(true)}>Register Asset</Button> : undefined}
+        actions={tab === 'assets' ? <Button icon={Plus} onClick={() => setFormAsset(null)}>Register Asset</Button> : undefined}
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
@@ -98,7 +137,13 @@ export const AssetsAndColdChain: React.FC = () => {
         </div>
       )}
 
-      {showForm && <AssetFormDrawer onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); refetch(); }} />}
+      {formAsset !== undefined && (
+        <AssetFormDrawer
+          asset={formAsset}
+          onClose={() => setFormAsset(undefined)}
+          onSaved={() => { setFormAsset(undefined); refetch(); }}
+        />
+      )}
     </div>
   );
 };

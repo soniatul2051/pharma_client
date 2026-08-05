@@ -4,6 +4,7 @@ import { Plus, Snowflake, AlertTriangle } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { Badge } from '@/shared/ui/Badge';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -13,6 +14,7 @@ import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { StockAdjustmentType, type Medicine, type Batch } from '@/shared/types';
 import * as medicineApi from '../api/medicine.api';
 import type { CreateBatchInput } from '../api/medicine.api';
+import * as assetApi from '@/features/asset/api/asset.api';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -48,6 +50,8 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [adjustBatch, setAdjustBatch] = useState<Batch | null>(null);
+  const [clearingExcursionFor, setClearingExcursionFor] = useState<Batch | null>(null);
+  const [clearingExcursion, setClearingExcursion] = useState(false);
 
   const { data: batches, isLoading } = useQuery({
     queryKey: ['batches', medicine._id, activeBranchId],
@@ -75,6 +79,21 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
   };
 
   const totalQty = batches?.reduce((sum, b) => sum + b.quantity, 0) ?? 0;
+
+  const handleClearExcursion = async () => {
+    if (!clearingExcursionFor) return;
+    setClearingExcursion(true);
+    try {
+      await assetApi.clearExcursion(clearingExcursionFor._id);
+      toast.success('Excursion cleared — batch is sellable again.');
+      setClearingExcursionFor(null);
+      refresh();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not clear this excursion.'));
+    } finally {
+      setClearingExcursion(false);
+    }
+  };
 
   return (
     <>
@@ -206,7 +225,15 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                               {b.quantity === 0 && <Badge tone="slate">Out of stock</Badge>}
                             </div>
                           </td>
-                          <td className="px-3 py-2.5 text-right">
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            {b.isTemperatureExcursion && (
+                              <button
+                                onClick={() => setClearingExcursionFor(b)}
+                                className="text-xs font-semibold text-rose-600 hover:text-rose-700 mr-3"
+                              >
+                                Clear Excursion
+                              </button>
+                            )}
                             <button
                               onClick={() => setAdjustBatch(b)}
                               className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
@@ -233,6 +260,18 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
             setAdjustBatch(null);
             refresh();
           }}
+        />
+      )}
+
+      {clearingExcursionFor && (
+        <ConfirmDialog
+          title="Clear Temperature Excursion?"
+          message={`Batch ${clearingExcursionFor.batchNo} will be unblocked and sellable again. Only do this after confirming the stock is still safe to dispense.`}
+          confirmLabel="Clear Excursion"
+          danger={false}
+          loading={clearingExcursion}
+          onConfirm={handleClearExcursion}
+          onCancel={() => setClearingExcursionFor(null)}
         />
       )}
     </>

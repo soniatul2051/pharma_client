@@ -5,36 +5,56 @@ import { FormField, Input } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
+import type { Asset } from '@/shared/types';
 import * as assetApi from '../api/asset.api';
 
-export const AssetFormDrawer: React.FC<{ onClose: () => void; onSaved: () => void }> = ({ onClose, onSaved }) => {
+const toDateInput = (d?: string) => (d ? d.split('T')[0] : '');
+
+export const AssetFormDrawer: React.FC<{ asset?: Asset | null; onClose: () => void; onSaved: () => void }> = ({ asset, onClose, onSaved }) => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
-  const [name, setName] = useState('');
-  const [type, setType] = useState('');
-  const [maintenanceSchedule, setMaintenanceSchedule] = useState('');
-  const [nextMaintenanceDate, setNextMaintenanceDate] = useState('');
-  const [isColdChainUnit, setIsColdChainUnit] = useState(false);
+  const [name, setName] = useState(asset?.name ?? '');
+  const [type, setType] = useState(asset?.type ?? '');
+  const [purchaseDate, setPurchaseDate] = useState(toDateInput(asset?.purchaseDate));
+  const [warrantyExpiry, setWarrantyExpiry] = useState(toDateInput(asset?.warrantyExpiry));
+  const [maintenanceSchedule, setMaintenanceSchedule] = useState(asset?.maintenanceSchedule ?? '');
+  const [nextMaintenanceDate, setNextMaintenanceDate] = useState(toDateInput(asset?.nextMaintenanceDate));
+  const [isColdChainUnit, setIsColdChainUnit] = useState(asset?.isColdChainUnit ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeBranchId) { setError('No active branch selected.'); return; }
     setError('');
     setSaving(true);
     try {
-      await assetApi.createAsset({
-        branchId: activeBranchId,
-        name,
-        type,
-        maintenanceSchedule: maintenanceSchedule || undefined,
-        nextMaintenanceDate: nextMaintenanceDate || undefined,
-        isColdChainUnit,
-      });
-      toast.success('Asset registered');
+      if (asset) {
+        await assetApi.updateAsset(asset._id, {
+          name,
+          type,
+          purchaseDate: purchaseDate || undefined,
+          warrantyExpiry: warrantyExpiry || undefined,
+          maintenanceSchedule: maintenanceSchedule || undefined,
+          nextMaintenanceDate: nextMaintenanceDate || undefined,
+          isColdChainUnit,
+        });
+        toast.success('Asset updated');
+      } else {
+        if (!activeBranchId) { setError('No active branch selected.'); setSaving(false); return; }
+        await assetApi.createAsset({
+          branchId: activeBranchId,
+          name,
+          type,
+          purchaseDate: purchaseDate || undefined,
+          warrantyExpiry: warrantyExpiry || undefined,
+          maintenanceSchedule: maintenanceSchedule || undefined,
+          nextMaintenanceDate: nextMaintenanceDate || undefined,
+          isColdChainUnit,
+        });
+        toast.success('Asset registered');
+      }
       onSaved();
     } catch (err) {
-      setError(apiErrorMessage(err, 'Could not register asset.'));
+      setError(apiErrorMessage(err, 'Could not save asset.'));
     } finally {
       setSaving(false);
     }
@@ -42,12 +62,12 @@ export const AssetFormDrawer: React.FC<{ onClose: () => void; onSaved: () => voi
 
   return (
     <Drawer
-      title="Register Asset"
+      title={asset ? 'Edit Asset' : 'Register Asset'}
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose} disabled={saving}>Cancel</Button>
-          <Button size="sm" onClick={handleSubmit} loading={saving}>Register Asset</Button>
+          <Button size="sm" onClick={handleSubmit} loading={saving}>{asset ? 'Save Changes' : 'Register Asset'}</Button>
         </>
       }
     >
@@ -59,6 +79,14 @@ export const AssetFormDrawer: React.FC<{ onClose: () => void; onSaved: () => voi
         <FormField label="Type" required>
           <Input required value={type} onChange={(e) => setType(e.target.value)} placeholder="refrigerator" />
         </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Purchase Date">
+            <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
+          </FormField>
+          <FormField label="Warranty Expiry">
+            <Input type="date" value={warrantyExpiry} onChange={(e) => setWarrantyExpiry(e.target.value)} />
+          </FormField>
+        </div>
         <FormField label="Maintenance Schedule">
           <Input value={maintenanceSchedule} onChange={(e) => setMaintenanceSchedule(e.target.value)} placeholder="Quarterly" />
         </FormField>
