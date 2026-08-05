@@ -34,5 +34,8 @@ export const updateUser = (
 
 export const deactivateUser = (id: string) => unwrap<User>(apiClient.patch(`/users/${id}/deactivate`));
 
+export const resetUserPassword = (id: string, newPassword: string) =>
+  unwrap<null>(apiClient.patch(`/users/${id}/reset-password`, { newPassword }));
+
 export const switchActiveBranch = (branchId: string) =>
   unwrap<User>(apiClient.patch('/users/me/active-branch', { branchId }));

@@ -19,6 +19,7 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>(user?.role ?? Role.PHARMACIST);
   const [branchIds, setBranchIds] = useState<string[]>(user?.branchIds ?? []);
+  const [isActive, setIsActive] = useState(user?.isActive ?? true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -30,7 +31,7 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
     setSaving(true);
     try {
       if (user) {
-        await userApi.updateUser(user._id, { name, email, role, branchIds });
+        await userApi.updateUser(user._id, { name, email, role, branchIds, isActive });
         toast.success('User updated');
       } else {
         await userApi.createUser({ name, email, phone: phone || undefined, password, role, branchIds });
@@ -83,6 +84,20 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
             ))}
           </div>
         </FormField>
+        {user && (
+          <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>
+              <span className="block text-xs font-semibold text-slate-700">Account Active</span>
+              <span className="block text-[10.5px] text-slate-400">Uncheck to deactivate, check to reactivate a deactivated account.</span>
+            </span>
+          </label>
+        )}
       </form>
     </Drawer>
   );

@@ -5,6 +5,7 @@ import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { getGroupedVisibleLinks, type NavigationLink } from '@/app/navigation';
 import { Tooltip } from '../ui/Tooltip';
 import { ALL_OPTIONAL_MODULES } from '@/shared/types';
+import { usePermission } from '@/shared/lib/usePermission';
 
 const SIDEBAR_W_EXPANDED = 216;
 const SIDEBAR_W_COLLAPSED = 64;
@@ -48,7 +49,8 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
   const location = useLocation();
   const currentUser = useSessionStore((s) => s.currentUser);
   const business = useSessionStore((s) => s.business);
-  const groups = getGroupedVisibleLinks(currentUser?.role ?? ('' as never), business?.enabledModules ?? ALL_OPTIONAL_MODULES);
+  const { hasPermission } = usePermission();
+  const groups = getGroupedVisibleLinks(currentUser?.role ?? ('' as never), business?.enabledModules ?? ALL_OPTIONAL_MODULES, hasPermission);
   const logoIsToggle = collapsed && !isMobile;
   const [logoHovered, setLogoHovered] = useState(false);
 

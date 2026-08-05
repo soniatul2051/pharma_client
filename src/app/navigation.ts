@@ -40,6 +40,13 @@ export interface NavigationLink {
   group: NavGroupLabel;
   /** If set, this link only shows when the business has this optional module enabled. */
   optionalModule?: OptionalModule;
+  /** RESOURCES string value (see backend constants/index.ts) — if set, this
+   *  link additionally requires read access on this resource, same as the
+   *  reference app's ShellSidebar `canSee` gate. Role gating above still
+   *  applies first; this only narrows further for a specific employee whose
+   *  permissions were customized (see usePermission.ts for the semantics of
+   *  "no record configured" vs "explicitly restricted"). */
+  resource?: string;
 }
 
 export const ALL_ROLES: readonly Role[] = Object.values(Role) as Role[];
@@ -52,33 +59,33 @@ const FINANCE_ROLES = [...MANAGEMENT_ROLES, Role.ACCOUNTANT];
 export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Dashboard', key: 'dashboard', path: '/', icon: LayoutDashboard, roles: [...ALL_ROLES], group: 'Main' },
 
-  { name: 'Billing (POS)', key: 'billing', path: '/billing', icon: ShoppingCart, roles: BILLING_ROLES, group: 'Sales' },
-  { name: 'Invoices', key: 'invoices', path: '/invoices', icon: Receipt, roles: BILLING_ROLES, group: 'Sales' },
-  { name: 'Customers', key: 'customers', path: '/customers', icon: Users, roles: [...ALL_ROLES], group: 'Sales' },
-  { name: 'Insurance Claims', key: 'insuranceClaims', path: '/insurance-claims', icon: ShieldPlus, roles: FINANCE_ROLES, group: 'Sales', optionalModule: OptionalModule.INSURANCE },
-  { name: 'Online Store & SFA', key: 'onlineStore', path: '/online-store', icon: Store, roles: [...MANAGEMENT_ROLES, Role.FIELD_REP], group: 'Sales', optionalModule: OptionalModule.ONLINE_STORE_SFA },
-  { name: 'Schemes & Offers', key: 'schemes', path: '/schemes', icon: Tag, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.SCHEMES },
-  { name: 'Wholesale Billing', key: 'wholesale', path: '/wholesale', icon: Landmark, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
+  { name: 'Billing (POS)', key: 'billing', path: '/billing', icon: ShoppingCart, roles: BILLING_ROLES, group: 'Sales', resource: 'invoice_management' },
+  { name: 'Invoices', key: 'invoices', path: '/invoices', icon: Receipt, roles: BILLING_ROLES, group: 'Sales', resource: 'invoice_management' },
+  { name: 'Customers', key: 'customers', path: '/customers', icon: Users, roles: [...ALL_ROLES], group: 'Sales', resource: 'customer_management' },
+  { name: 'Insurance Claims', key: 'insuranceClaims', path: '/insurance-claims', icon: ShieldPlus, roles: FINANCE_ROLES, group: 'Sales', optionalModule: OptionalModule.INSURANCE, resource: 'insurance_management' },
+  { name: 'Online Store & SFA', key: 'onlineStore', path: '/online-store', icon: Store, roles: [...MANAGEMENT_ROLES, Role.FIELD_REP], group: 'Sales', optionalModule: OptionalModule.ONLINE_STORE_SFA, resource: 'online_store_management' },
+  { name: 'Schemes & Offers', key: 'schemes', path: '/schemes', icon: Tag, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.SCHEMES, resource: 'scheme_management' },
+  { name: 'Wholesale Billing', key: 'wholesale', path: '/wholesale', icon: Landmark, roles: BILLING_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE, resource: 'invoice_management' },
   { name: 'Salesmen', key: 'salesmen', path: '/salesmen', icon: UserRoundCog, roles: MANAGEMENT_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
 
-  { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory' },
-  { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS },
-  { name: 'Assets & Cold-Chain', key: 'assets', path: '/assets', icon: Snowflake, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.ASSETS_COLD_CHAIN },
+  { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory', resource: 'medicine_management' },
+  { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS, resource: 'stock_transfer_management' },
+  { name: 'Assets & Cold-Chain', key: 'assets', path: '/assets', icon: Snowflake, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.ASSETS_COLD_CHAIN, resource: 'asset_management' },
 
-  { name: 'Suppliers', key: 'suppliers', path: '/suppliers', icon: Truck, roles: INVENTORY_ROLES, group: 'Purchasing' },
-  { name: 'Purchase Orders', key: 'purchaseOrders', path: '/purchase-orders', icon: ClipboardList, roles: INVENTORY_ROLES, group: 'Purchasing' },
+  { name: 'Suppliers', key: 'suppliers', path: '/suppliers', icon: Truck, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'supplier_management' },
+  { name: 'Purchase Orders', key: 'purchaseOrders', path: '/purchase-orders', icon: ClipboardList, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
 
-  { name: 'Doctors & Prescriptions', key: 'prescriptions', path: '/prescriptions', icon: Stethoscope, roles: BILLING_ROLES, group: 'Patient Care', optionalModule: OptionalModule.PRESCRIPTIONS },
+  { name: 'Doctors & Prescriptions', key: 'prescriptions', path: '/prescriptions', icon: Stethoscope, roles: BILLING_ROLES, group: 'Patient Care', optionalModule: OptionalModule.PRESCRIPTIONS, resource: 'prescription_management' },
 
-  { name: 'Expenses', key: 'expenses', path: '/expenses', icon: Wallet, roles: FINANCE_ROLES, group: 'Finance' },
-  { name: 'Reports', key: 'reports', path: '/reports', icon: BarChart3, roles: FINANCE_ROLES, group: 'Finance' },
-  { name: 'Compliance', key: 'compliance', path: '/compliance', icon: ShieldCheck, roles: FINANCE_ROLES, group: 'Finance' },
+  { name: 'Expenses', key: 'expenses', path: '/expenses', icon: Wallet, roles: FINANCE_ROLES, group: 'Finance', resource: 'expense_management' },
+  { name: 'Reports', key: 'reports', path: '/reports', icon: BarChart3, roles: FINANCE_ROLES, group: 'Finance', resource: 'report_management' },
+  { name: 'Compliance', key: 'compliance', path: '/compliance', icon: ShieldCheck, roles: FINANCE_ROLES, group: 'Finance', resource: 'compliance_management' },
 
-  { name: 'CRM & Marketing', key: 'crm', path: '/crm', icon: Megaphone, roles: [...MANAGEMENT_ROLES, Role.MARKETING], group: 'People', optionalModule: OptionalModule.CRM },
-  { name: 'HR & Payroll', key: 'hr', path: '/hr', icon: Briefcase, roles: [...MANAGEMENT_ROLES, Role.HR_MANAGER], group: 'People', optionalModule: OptionalModule.HR },
+  { name: 'CRM & Marketing', key: 'crm', path: '/crm', icon: Megaphone, roles: [...MANAGEMENT_ROLES, Role.MARKETING], group: 'People', optionalModule: OptionalModule.CRM, resource: 'crm_management' },
+  { name: 'HR & Payroll', key: 'hr', path: '/hr', icon: Briefcase, roles: [...MANAGEMENT_ROLES, Role.HR_MANAGER], group: 'People', optionalModule: OptionalModule.HR, resource: 'hr_management' },
 
-  { name: 'Branches', key: 'branches', path: '/branches', icon: Building2, roles: MANAGEMENT_ROLES, group: 'Organization' },
-  { name: 'Users', key: 'users', path: '/users', icon: UserCog, roles: MANAGEMENT_ROLES, group: 'Organization' },
+  { name: 'Branches', key: 'branches', path: '/branches', icon: Building2, roles: MANAGEMENT_ROLES, group: 'Organization', resource: 'branch_management' },
+  { name: 'Users', key: 'users', path: '/users', icon: UserCog, roles: MANAGEMENT_ROLES, group: 'Organization', resource: 'user_management' },
   { name: 'Support Tickets', key: 'support', path: '/support', icon: LifeBuoy, roles: [...ALL_ROLES], group: 'Organization' },
   { name: 'System Admin', key: 'systemAdmin', path: '/admin', icon: DatabaseBackup, roles: [Role.OWNER, Role.SUPER_ADMIN], group: 'Organization' },
   { name: 'Integration Hub', key: 'integrations', path: '/integrations', icon: Network, roles: MANAGEMENT_ROLES, group: 'Organization', optionalModule: OptionalModule.INTEGRATION_HUB },
@@ -88,18 +95,27 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
 export const getNavigationLink = (path: string) =>
   NAVIGATION_LINKS.find((link) => link.path === path) ?? NAVIGATION_LINKS[0];
 
-export const getVisibleLinks = (role: Role, enabledModules: OptionalModule[]) =>
+export const getVisibleLinks = (
+  role: Role,
+  enabledModules: OptionalModule[],
+  hasPermission: (resource: string, action: string) => boolean = () => true,
+) =>
   NAVIGATION_LINKS.filter(
-    (link) => link.roles.includes(role) && (!link.optionalModule || enabledModules.includes(link.optionalModule)),
+    (link) =>
+      link.roles.includes(role) &&
+      (!link.optionalModule || enabledModules.includes(link.optionalModule)) &&
+      (!link.resource || hasPermission(link.resource, 'read')),
   );
 
 export const getGroupedVisibleLinks = (
   role: Role,
   enabledModules: OptionalModule[],
+  hasPermission?: (resource: string, action: string) => boolean,
 ): { label: NavGroupLabel; links: NavigationLink[] }[] => {
   const order: NavGroupLabel[] = ['Main', 'Sales', 'Inventory', 'Purchasing', 'Patient Care', 'Finance', 'People', 'Organization'];
+  const visible = getVisibleLinks(role, enabledModules, hasPermission);
   return order
-    .map((label) => ({ label, links: getVisibleLinks(role, enabledModules).filter((link) => link.group === label) }))
+    .map((label) => ({ label, links: visible.filter((link) => link.group === label) }))
     .filter((group) => group.links.length > 0);
 };
 

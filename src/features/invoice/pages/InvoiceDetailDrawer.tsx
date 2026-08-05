@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Printer, MessageCircle, Mail, Ban, CreditCard } from 'lucide-react';
+import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2 } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
@@ -15,6 +15,7 @@ import { printInvoiceTemplate } from '../lib/printInvoice';
 import { CancelInvoiceModal } from '../components/CancelInvoiceModal';
 import { CollectInvoicePaymentModal } from '../components/CollectInvoicePaymentModal';
 import { InvoiceQr } from '@/features/settings/business-setting/invoice-templates/InvoiceQr';
+import { QRCodeSVG } from 'qrcode.react';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -26,6 +27,8 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const [error, setError] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [collecting, setCollecting] = useState(false);
+  const [generatingEInvoice, setGeneratingEInvoice] = useState(false);
+  const [einvoiceResult, setEinvoiceResult] = useState<{ irn: string; qrCode: string } | null>(null);
 
   const business = useSessionStore((s) => s.business);
 
@@ -60,6 +63,20 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const handleShareEmail = () => {
     const subject = `Invoice ${invoice.invNo ?? ''}`;
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`;
+  };
+
+  const handleGenerateEInvoice = async () => {
+    setGeneratingEInvoice(true);
+    try {
+      const result = await invoiceApi.generateEInvoice(invoice._id);
+      setEinvoiceResult(result);
+      toast.success('E-invoice IRN generated');
+      onChanged?.();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate e-invoice.'));
+    } finally {
+      setGeneratingEInvoice(false);
+    }
   };
 
   const alreadyReturned = (batchId: string) =>
@@ -105,9 +122,20 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
           <div className="flex items-center gap-2">
             <StatusBadge status={invoice.status} />
             {invoice.isInterState && <Badge tone="purple">Inter-state</Badge>}
-            {invoice.irn && <Badge tone="sky">E-Invoice IRN</Badge>}
+            {(invoice.irn || einvoiceResult) && <Badge tone="sky">E-Invoice IRN</Badge>}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            {!invoice.irn && !einvoiceResult && invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={FileCheck2}
+                loading={generatingEInvoice}
+                onClick={handleGenerateEInvoice}
+              >
+                Generate E-Invoice
+              </Button>
+            )}
             {invoice.dueAmount > 0 && invoice.status !== 'cancelled' && (
               <Button variant="secondary" size="sm" icon={CreditCard} onClick={() => setCollecting(true)}>
                 Collect Payment
@@ -185,6 +213,18 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
           <div className="flex justify-between"><span className="text-slate-500">Paid</span><span>{currency(invoice.paidAmount)}</span></div>
           {invoice.dueAmount > 0 && <div className="flex justify-between text-rose-600 font-semibold"><span>Due</span><span>{currency(invoice.dueAmount)}</span></div>}
         </div>
+
+        {(invoice.irn || einvoiceResult) && (
+          <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 flex items-center gap-3">
+            {(einvoiceResult?.qrCode ?? invoice.qrCode) && (
+              <QRCodeSVG value={einvoiceResult?.qrCode ?? invoice.qrCode ?? ''} size={64} level="M" />
+            )}
+            <div className="min-w-0 space-y-1 text-xs">
+              <div className="font-bold text-sky-700 uppercase tracking-wider">E-Invoice IRN</div>
+              <div className="font-mono text-sky-900 break-all">{einvoiceResult?.irn ?? invoice.irn}</div>
+            </div>
+          </div>
+        )}
 
         {(invoice.paymentSplits.length > 0 || (invoice.dueAmount > 0 && business?.bankDetails?.upiId)) && (
           <div className="flex items-start justify-between gap-4 flex-wrap">

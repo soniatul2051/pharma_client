@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react';
+import { Plus, Pencil, Trash2, ShieldCheck, RotateCcw, KeyRound } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
@@ -13,11 +13,14 @@ import { ROLE_LABELS, type User } from '@/shared/types';
 import * as userApi from '../api/user.api';
 import { UserFormDrawer } from './UserFormDrawer';
 import { AssignPermissionsModal } from '../components/AssignPermissionsModal';
+import { ResetPasswordModal } from '../components/ResetPasswordModal';
 
 export const Users: React.FC = () => {
   const [formUser, setFormUser] = useState<User | null | undefined>(undefined);
   const [permissionsUser, setPermissionsUser] = useState<User | null>(null);
+  const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const [reactivatingId, setReactivatingId] = useState<string | null>(null);
   const { hasPermission } = usePermission();
   const canCreate = hasPermission('user_management', 'create');
   const canUpdate = hasPermission('user_management', 'update');
@@ -37,6 +40,19 @@ export const Users: React.FC = () => {
     }
   };
 
+  const handleReactivate = async (id: string) => {
+    setReactivatingId(id);
+    try {
+      await userApi.updateUser(id, { isActive: true });
+      toast.success('User reactivated');
+      refetch();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not reactivate user.'));
+    } finally {
+      setReactivatingId(null);
+    }
+  };
+
   const columns: Column<User>[] = [
     { key: 'name', header: 'Staff', render: (u) => <div><div className="font-semibold text-slate-800">{u.name}</div><div className="text-[11px] text-slate-400">{u.email}</div></div> },
     { key: 'role', header: 'Role', render: (u) => <Badge tone="indigo">{ROLE_LABELS[u.role]}</Badge> },
@@ -51,6 +67,10 @@ export const Users: React.FC = () => {
             actions={[
               ...(canUpdate ? [{ label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormUser(u) }] : []),
               { label: 'Assign Permissions', icon: <ShieldCheck className="w-3.5 h-3.5" />, onClick: () => setPermissionsUser(u) },
+              ...(canUpdate ? [{ label: 'Reset Password', icon: <KeyRound className="w-3.5 h-3.5" />, onClick: () => setPasswordUser(u) }] : []),
+              ...(canUpdate && !u.isActive
+                ? [{ label: 'Reactivate', icon: <RotateCcw className="w-3.5 h-3.5" />, onClick: () => handleReactivate(u._id), variant: 'success' as const, disabled: reactivatingId === u._id }]
+                : []),
               ...(canDelete && u.isActive
                 ? [{ label: 'Deactivate', icon: <Trash2 className="w-3.5 h-3.5" />, onClick: () => handleDeactivate(u._id), variant: 'danger' as const, disabled: deactivatingId === u._id }]
                 : []),
@@ -70,6 +90,9 @@ export const Users: React.FC = () => {
       )}
       {permissionsUser && (
         <AssignPermissionsModal user={permissionsUser} onClose={() => setPermissionsUser(null)} />
+      )}
+      {passwordUser && (
+        <ResetPasswordModal user={passwordUser} onClose={() => setPasswordUser(null)} />
       )}
     </div>
   );

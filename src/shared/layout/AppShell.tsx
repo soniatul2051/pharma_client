@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { usePermission } from '@/shared/lib/usePermission';
 import { PRIMARY_MOBILE_LINKS, getNavigationLink } from '@/app/navigation';
 import { ShellSidebar } from './ShellSidebar';
 import { ShellHeader } from './ShellHeader';
@@ -9,13 +10,18 @@ import { ShellHeader } from './ShellHeader';
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const currentUser = useSessionStore((s) => s.currentUser);
+  const { hasPermission } = usePermission();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const toggleCollapsed = () => setCollapsed((c) => !c);
 
-  const mobileQuickLink = currentUser ? PRIMARY_MOBILE_LINKS[currentUser.role] : undefined;
+  const rawMobileQuickLink = currentUser ? PRIMARY_MOBILE_LINKS[currentUser.role] : undefined;
+  const mobileQuickLink =
+    rawMobileQuickLink && (!rawMobileQuickLink.resource || hasPermission(rawMobileQuickLink.resource, 'read'))
+      ? rawMobileQuickLink
+      : undefined;
   const dashboardLink = getNavigationLink('/');
   const supportLink = getNavigationLink('/support');
 
