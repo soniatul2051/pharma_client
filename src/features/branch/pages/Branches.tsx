@@ -1,37 +1,127 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, Building2 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
-import { DataTable, type Column } from '@/shared/ui/DataTable';
-import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import type { Branch } from '@/shared/types';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { apiErrorMessage } from '@/shared/lib/apiClient';
+import { toast } from '@/shared/stores/toastStore';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { Role } from '@/shared/types';
 import * as branchApi from '../api/branch.api';
+import * as userApi from '@/features/user/api/user.api';
 import { BranchFormDrawer } from './BranchFormDrawer';
+import { BranchCard } from '../components/BranchCard';
+import { BranchSummaryPanel } from '../components/BranchSummaryPanel';
 
+/** Master-detail layout mirroring the reference app's Branches feature:
+ *  a card list on the left drives a full identity + Enter/Edit/Activate +
+ *  analytics panel on the right, instead of a flat data-grid table. */
 export const Branches: React.FC = () => {
-  const [formBranch, setFormBranch] = useState<Branch | null | undefined>(undefined);
+  const currentUser = useSessionStore((s) => s.currentUser);
+  const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const isOwner = currentUser?.role === Role.OWNER;
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [formBranch, setFormBranch] = useState<'new' | string | null>(null);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const [togglingActive, setTogglingActive] = useState(false);
+
   const { data: branches, isLoading, refetch } = useQuery({ queryKey: ['branches'], queryFn: branchApi.listBranches });
 
-  const columns: Column<Branch>[] = [
-    { key: 'name', header: 'Branch', render: (b) => <div className="font-semibold text-slate-800">{b.name}</div> },
-    { key: 'type', header: 'Type', render: (b) => <Badge tone="slate">{b.type}</Badge> },
-    { key: 'phone', header: 'Phone', render: (b) => b.phone || '—' },
-    { key: 'gstin', header: 'GSTIN', render: (b) => b.gstin || '—' },
-    { key: 'status', header: 'Status', render: (b) => <Badge tone={b.isActive ? 'emerald' : 'slate'}>{b.isActive ? 'Active' : 'Inactive'}</Badge> },
-    {
-      key: 'actions',
-      header: '',
-      render: (b) => <button onClick={(e) => { e.stopPropagation(); setFormBranch(b); }} className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Edit</button>,
-    },
-  ];
+  useEffect(() => {
+    if (!selectedId && branches && branches.length > 0) setSelectedId(branches[0]._id);
+  }, [branches, selectedId]);
+
+  const selectedBranch = branches?.find((b) => b._id === selectedId) ?? null;
+  const isMain = (id: string) => (branches ?? []).findIndex((b) => b._id === id) === 0;
+
+  const handleEnterBranch = async (branchId: string, name: string) => {
+    setSwitchingId(branchId);
+    try {
+      await userApi.switchActiveBranch(branchId);
+      toast.success(`Switching to ${name}…`);
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 400);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not switch branch.'));
+      setSwitchingId(null);
+    }
+  };
+
+  const handleToggleActive = async (branchId: string, isActive: boolean) => {
+    setTogglingActive(true);
+    try {
+      await branchApi.updateBranch(branchId, { isActive: !isActive });
+      toast.success(isActive ? 'Branch deactivated' : 'Branch activated');
+      refetch();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not update branch.'));
+    } finally {
+      setTogglingActive(false);
+    }
+  };
+
+  const editTarget = formBranch === 'new' ? null : formBranch ? (branches ?? []).find((b) => b._id === formBranch) ?? null : undefined;
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Branches" subtitle="Multi-branch operation and franchise administration" actions={<Button icon={Plus} onClick={() => setFormBranch(null)}>Add Branch</Button>} />
-      <DataTable columns={columns} data={branches ?? []} rowKey={(b) => b._id} loading={isLoading} emptyTitle="No branches yet" emptyMessage="Add a branch to expand beyond your main location." />
-      {formBranch !== undefined && (
-        <BranchFormDrawer branch={formBranch} onClose={() => setFormBranch(undefined)} onSaved={() => { setFormBranch(undefined); refetch(); }} />
+      <PageHeader
+        title="Branches"
+        subtitle="Multi-branch operation and franchise administration"
+        actions={<Button icon={Plus} onClick={() => setFormBranch('new')}>Add Branch</Button>}
+      />
+
+      {isLoading ? (
+        <div className="p-10 text-center text-sm text-slate-400">Loading…</div>
+      ) : !branches || branches.length === 0 ? (
+        <EmptyState title="No branches yet" message="Add a branch to expand beyond your main location." />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-5 items-start">
+          <div className="flex flex-col gap-2">
+            {branches.map((b) => (
+              <BranchCard
+                key={b._id}
+                branch={b}
+                isMain={isMain(b._id)}
+                isSelected={selectedId === b._id}
+                onSelect={() => setSelectedId(b._id)}
+              />
+            ))}
+          </div>
+
+          <div className="min-w-0">
+            {selectedBranch ? (
+              <BranchSummaryPanel
+                branch={selectedBranch}
+                isMain={isMain(selectedBranch._id)}
+                isCurrent={selectedBranch._id === activeBranchId}
+                isOwner={isOwner}
+                switching={switchingId === selectedBranch._id}
+                onEnter={() => handleEnterBranch(selectedBranch._id, selectedBranch.name)}
+                onEdit={() => setFormBranch(selectedBranch._id)}
+                onToggleActive={() => handleToggleActive(selectedBranch._id, selectedBranch.isActive)}
+                togglingActive={togglingActive}
+              />
+            ) : (
+              <div className="flex items-center justify-center h-60 rounded-2xl border" style={{ borderColor: 'var(--border-soft)' }}>
+                <div className="text-center" style={{ color: 'var(--faint)' }}>
+                  <Building2 className="h-6 w-6 mx-auto mb-2" />
+                  <p className="text-sm">Select a branch to view details</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {formBranch !== null && (
+        <BranchFormDrawer
+          branch={editTarget}
+          onClose={() => setFormBranch(null)}
+          onSaved={() => { setFormBranch(null); refetch(); }}
+        />
       )}
     </div>
   );

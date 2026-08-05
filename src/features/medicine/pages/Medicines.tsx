@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pill, Snowflake, AlertTriangle } from 'lucide-react';
+import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -8,11 +8,18 @@ import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
+import { apiErrorMessage } from '@/shared/lib/apiClient';
+import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { usePermission } from '@/shared/lib/usePermission';
 import { SCHEDULE_LABELS, type Medicine, type ScheduleType } from '@/shared/types';
 import * as medicineApi from '../api/medicine.api';
 import { MedicineFormDrawer } from './MedicineFormDrawer';
 import { BatchesDrawer } from './BatchesDrawer';
+import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
+import { MedicineBulkImportModal } from '../components/MedicineBulkImportModal';
 
 type Tab = 'all' | 'low-stock' | 'expiring';
 
@@ -25,11 +32,20 @@ const scheduleTone = (s: ScheduleType): 'slate' | 'amber' | 'rose' | 'purple' =>
 
 export const Medicines: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const business = useSessionStore((s) => s.business);
+  const { hasPermission } = usePermission();
+  const canCreate = hasPermission('medicine_management', 'create');
+  const canUpdate = hasPermission('medicine_management', 'update');
+  const canDelete = hasPermission('medicine_management', 'delete');
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [formMedicine, setFormMedicine] = useState<Medicine | null | undefined>(undefined);
   const [batchesFor, setBatchesFor] = useState<Medicine | null>(null);
+  const [barcodeFor, setBarcodeFor] = useState<Medicine | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['medicines', search, page],
@@ -48,6 +64,21 @@ export const Medicines: React.FC = () => {
     queryFn: () => medicineApi.listExpiringBatches(activeBranchId ?? undefined),
     enabled: tab === 'expiring',
   });
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await medicineApi.deleteMedicine(deleteTarget._id);
+      toast.success('Medicine deactivated.');
+      setDeleteTarget(null);
+      refetch();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not deactivate this medicine.'));
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const columns: Column<Medicine>[] = [
     {
@@ -81,15 +112,15 @@ export const Medicines: React.FC = () => {
       key: 'actions',
       header: '',
       render: (m) => (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setFormMedicine(m);
-          }}
-          className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-        >
-          Edit
-        </button>
+        <div onClick={(e) => e.stopPropagation()}>
+          <RowActionsMenu
+            actions={[
+              ...(canUpdate ? [{ label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormMedicine(m) }] : []),
+              { label: 'Barcode / QR', icon: <BarcodeIcon className="w-3.5 h-3.5" />, onClick: () => setBarcodeFor(m) },
+              ...(canDelete ? [{ label: 'Deactivate', icon: <Trash2 className="w-3.5 h-3.5" />, onClick: () => setDeleteTarget(m), variant: 'danger' as const, separatorAfter: false }] : []),
+            ]}
+          />
+        </div>
       ),
     },
   ];
@@ -100,9 +131,16 @@ export const Medicines: React.FC = () => {
         title="Medicines"
         subtitle="Medicine master, batches, and stock alerts"
         actions={
-          <Button icon={Plus} onClick={() => setFormMedicine(null)}>
-            Add Medicine
-          </Button>
+          canCreate && (
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>
+                Bulk Import
+              </Button>
+              <Button icon={Plus} onClick={() => setFormMedicine(null)}>
+                Add Medicine
+              </Button>
+            </div>
+          )
         }
       />
 
@@ -249,6 +287,36 @@ export const Medicines: React.FC = () => {
       )}
 
       {batchesFor && <BatchesDrawer medicine={batchesFor} onClose={() => setBatchesFor(null)} />}
+
+      {barcodeFor && business && (
+        <BarcodeLabelModal
+          medicine={barcodeFor}
+          businessName={business.businessName}
+          onClose={() => setBarcodeFor(null)}
+          onSaved={() => {
+            setBarcodeFor(null);
+            refetch();
+          }}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Deactivate Medicine?"
+          message={`"${deleteTarget.name}" will be hidden from billing/inventory lists but its batch and invoice history is kept.`}
+          confirmLabel="Deactivate"
+          loading={deleting}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {importOpen && (
+        <MedicineBulkImportModal
+          onClose={() => setImportOpen(false)}
+          onImported={refetch}
+        />
+      )}
     </div>
   );
 };

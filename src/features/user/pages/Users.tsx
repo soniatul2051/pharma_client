@@ -1,19 +1,27 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
+import { usePermission } from '@/shared/lib/usePermission';
 import { ROLE_LABELS, type User } from '@/shared/types';
 import * as userApi from '../api/user.api';
 import { UserFormDrawer } from './UserFormDrawer';
+import { AssignPermissionsModal } from '../components/AssignPermissionsModal';
 
 export const Users: React.FC = () => {
   const [formUser, setFormUser] = useState<User | null | undefined>(undefined);
+  const [permissionsUser, setPermissionsUser] = useState<User | null>(null);
   const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
+  const { hasPermission } = usePermission();
+  const canCreate = hasPermission('user_management', 'create');
+  const canUpdate = hasPermission('user_management', 'update');
+  const canDelete = hasPermission('user_management', 'delete');
   const { data: users, isLoading, refetch } = useQuery({ queryKey: ['users-for-hr'], queryFn: userApi.listUsers });
 
   const handleDeactivate = async (id: string) => {
@@ -38,11 +46,16 @@ export const Users: React.FC = () => {
       key: 'actions',
       header: '',
       render: (u) => (
-        <div className="flex items-center justify-end gap-3" onClick={(e) => e.stopPropagation()}>
-          <button onClick={() => setFormUser(u)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Edit</button>
-          {u.isActive && (
-            <button disabled={deactivatingId === u._id} onClick={() => handleDeactivate(u._id)} className="text-xs font-semibold text-rose-600 hover:text-rose-700 disabled:opacity-50">Deactivate</button>
-          )}
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+          <RowActionsMenu
+            actions={[
+              ...(canUpdate ? [{ label: 'Edit', icon: <Pencil className="w-3.5 h-3.5" />, onClick: () => setFormUser(u) }] : []),
+              { label: 'Assign Permissions', icon: <ShieldCheck className="w-3.5 h-3.5" />, onClick: () => setPermissionsUser(u) },
+              ...(canDelete && u.isActive
+                ? [{ label: 'Deactivate', icon: <Trash2 className="w-3.5 h-3.5" />, onClick: () => handleDeactivate(u._id), variant: 'danger' as const, disabled: deactivatingId === u._id }]
+                : []),
+            ]}
+          />
         </div>
       ),
     },
@@ -50,10 +63,13 @@ export const Users: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Users" subtitle="Staff accounts, roles, and branch assignment" actions={<Button icon={Plus} onClick={() => setFormUser(null)}>Add Staff Member</Button>} />
+      <PageHeader title="Users" subtitle="Staff accounts, roles, and branch assignment" actions={canCreate && <Button icon={Plus} onClick={() => setFormUser(null)}>Add Staff Member</Button>} />
       <DataTable columns={columns} data={users ?? []} rowKey={(u) => u._id} loading={isLoading} emptyTitle="No staff yet" emptyMessage="Add staff accounts to give them access to PharmaCore." />
       {formUser !== undefined && (
         <UserFormDrawer user={formUser} onClose={() => setFormUser(undefined)} onSaved={() => { setFormUser(undefined); refetch(); }} />
+      )}
+      {permissionsUser && (
+        <AssignPermissionsModal user={permissionsUser} onClose={() => setPermissionsUser(null)} />
       )}
     </div>
   );

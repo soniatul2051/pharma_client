@@ -1,5 +1,5 @@
 import type { SampleInvoice } from './sampleData';
-import { r } from './sampleData';
+import { r, statusTone } from './sampleData';
 import { InvoiceQr } from './InvoiceQr';
 import { InvoiceBankDetails } from './InvoiceBankDetails';
 
@@ -8,6 +8,7 @@ const NAVY = '#0b3d66';
 export default function ClassicCorporate({ data }: { data: SampleInvoice }) {
   const b = data.business;
   const c = data.customer;
+  const tone = statusTone(data.paymentStatus);
 
   return (
     <div style={{ fontFamily: "'Segoe UI', Arial, sans-serif", color: '#1a1a1a', width: 794, background: '#fff', boxSizing: 'border-box' }}>
@@ -45,7 +46,7 @@ export default function ClassicCorporate({ data }: { data: SampleInvoice }) {
         <div style={{ flex: 1 }}>
           <h3 style={{ margin: '0 0 6px', fontSize: 11, color: NAVY, textTransform: 'uppercase', letterSpacing: 0.06, borderBottom: `2px solid ${NAVY}`, display: 'inline-block', paddingBottom: 2 }}>Payment Status</h3>
           <p style={{ marginTop: 8 }}>
-            <span style={{ display: 'inline-block', background: '#e8f5e9', color: '#2e7d32', fontWeight: 700, padding: '4px 10px', borderRadius: 4, fontSize: 12 }}>{data.paymentStatus}</span>
+            <span style={{ display: 'inline-block', background: tone.bg, color: tone.fg, fontWeight: 700, padding: '4px 10px', borderRadius: 4, fontSize: 12 }}>{data.paymentStatus}</span>
           </p>
         </div>
       </div>
@@ -93,6 +94,12 @@ export default function ClassicCorporate({ data }: { data: SampleInvoice }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${NAVY}`, marginTop: 6, paddingTop: 8, fontSize: 16, fontWeight: 700, color: NAVY }}>
             <span>Grand Total</span><span>{r(data.grandTotal)}</span>
           </div>
+          {data.dueAmount > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', marginTop: 4 }}><span>Amount Paid</span><span>{r(data.paidAmount)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontWeight: 700, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+            </>
+          )}
         </div>
       </div>
       <div style={{ padding: '0 34px 10px', fontSize: 12, fontStyle: 'italic', color: '#444' }}>Amount in Words: {data.amountInWords}</div>

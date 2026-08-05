@@ -1,5 +1,5 @@
 import type { SampleInvoice } from './sampleData';
-import { r } from './sampleData';
+import { r, statusTone } from './sampleData';
 import { InvoiceQr } from './InvoiceQr';
 import { InvoiceBankDetails } from './InvoiceBankDetails';
 
@@ -8,6 +8,7 @@ const TEAL = '#14b8a6';
 export default function MinimalistModern({ data }: { data: SampleInvoice }) {
   const b = data.business;
   const c = data.customer;
+  const tone = statusTone(data.paymentStatus);
 
   return (
     <div style={{ fontFamily: "'Helvetica Neue', Arial, sans-serif", color: '#222', width: 794, background: '#fff', padding: '46px 48px', boxSizing: 'border-box' }}>
@@ -36,8 +37,8 @@ export default function MinimalistModern({ data }: { data: SampleInvoice }) {
         </div>
         <div style={{ textAlign: 'right', lineHeight: 1.7 }}>
           <div style={{ color: '#aaa', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.08, marginBottom: 4 }}>Status</div>
-          <span style={{ display: 'inline-block', fontSize: 10, letterSpacing: 0.05, textTransform: 'uppercase', fontWeight: 600, color: TEAL, border: `1px solid ${TEAL}`, padding: '4px 10px', borderRadius: 20 }}>
-            Paid · {data.paymentMode}
+          <span style={{ display: 'inline-block', fontSize: 10, letterSpacing: 0.05, textTransform: 'uppercase', fontWeight: 600, color: tone.fg, border: `1px solid ${tone.fg}`, padding: '4px 10px', borderRadius: 20 }}>
+            {data.paymentStatus} · {data.paymentMode}
           </span>
           <div style={{ marginTop: 10, color: '#aaa' }}>Cashier: {data.cashier} &nbsp;·&nbsp; {data.time}</div>
         </div>
@@ -80,6 +81,12 @@ export default function MinimalistModern({ data }: { data: SampleInvoice }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '2px solid #111', marginTop: 8, paddingTop: 10, fontSize: 18, fontWeight: 600, color: '#111' }}>
             <span>Total</span><span>{r(data.grandTotal)}</span>
           </div>
+          {data.dueAmount > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', color: '#555' }}><span>Paid</span><span>{r(data.paidAmount)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', fontWeight: 700, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+            </>
+          )}
         </div>
       </div>
       <div style={{ marginTop: 14, fontSize: 11.5, color: '#999', textAlign: 'right' }}>{data.amountInWords}</div>

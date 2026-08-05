@@ -82,6 +82,12 @@ export default function ElegantLetterhead({ data }: { data: SampleInvoice }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `3px double ${GOLD}`, marginTop: 8, paddingTop: 10, fontSize: 17, fontWeight: 700, color: '#4a3c22' }}>
             <span>Total Payable</span><span>{r(data.grandTotal)}</span>
           </div>
+          {data.dueAmount > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Amount Paid</span><span>{r(data.paidAmount)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontWeight: 700, color: '#a33' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+            </>
+          )}
         </div>
       </div>
       <div style={{ marginTop: 12, fontSize: 12, fontStyle: 'italic', color: '#6b5a38', textAlign: 'center' }}>{data.amountInWords}</div>

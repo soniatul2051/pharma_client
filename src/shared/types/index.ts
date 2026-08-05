@@ -182,6 +182,10 @@ export interface AuthenticatedUser {
   branchIds: string[];
   activeBranchId?: string;
   isActive: boolean;
+  // Embedded on login/session-restore — see backend auth.middleware.ts.
+  // Undefined/empty means no custom permissions configured for this user yet.
+  permissions?: { resource: string; actions: string[] }[];
+  permissionIsActive?: boolean;
 }
 
 export interface User extends AuthenticatedUser {
@@ -505,6 +509,8 @@ export interface InvoiceItem {
   medicineName: string;
   batchId: string;
   batchNo: string;
+  expiryDate?: string;
+  hsnCode?: string;
   quantity: number;
   rate: number;
   costPrice: number;

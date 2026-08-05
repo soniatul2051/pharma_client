@@ -17,9 +17,7 @@ const PAYMENT_STATUS_LABEL: Record<Invoice['status'], string> = {
 };
 
 /** Maps a real Invoice (+ the business that issued it) into the shape every
- *  print template component expects. Batch expiry and HSN code aren't stored
- *  on the invoice line item itself, so those two columns print as "—" —
- *  everything else is real invoice data. */
+ *  print template component expects. */
 export function invoiceToTemplateData(invoice: Invoice, business: Business): SampleInvoice {
   const createdAt = new Date(invoice.createdAt);
   const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
@@ -53,8 +51,10 @@ export function invoiceToTemplateData(invoice: Invoice, business: Business): Sam
     items: invoice.items.map((it) => ({
       name: it.medicineName,
       batchNo: it.batchNo,
-      expiry: '—',
-      hsnCode: '—',
+      expiry: it.expiryDate
+        ? new Date(it.expiryDate).toLocaleDateString('en-IN', { month: '2-digit', year: '2-digit' })
+        : '—',
+      hsnCode: it.hsnCode ?? '—',
       quantity: it.quantity,
       rate: it.rate,
       discountPercent: it.discountPct,
@@ -69,6 +69,8 @@ export function invoiceToTemplateData(invoice: Invoice, business: Business): Sam
     isInterState: invoice.isInterState,
     roundOff: 0,
     grandTotal: invoice.grandTotal,
+    paidAmount: invoice.paidAmount,
+    dueAmount: invoice.dueAmount,
     amountInWords: amountInWords(invoice.grandTotal),
     terms: 'Medicines once sold will not be taken back or exchanged. Please check expiry date before use. Store as per label instructions.',
   };

@@ -91,6 +91,12 @@ export default function PharmaMedicalGreen({ data }: { data: SampleInvoice }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${GREEN}`, marginTop: 6, paddingTop: 8, fontSize: 17, fontWeight: 700, color: GREEN }}>
               <span>Grand Total</span><span>{r(data.grandTotal)}</span>
             </div>
+            {data.dueAmount > 0 && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}><span>Paid</span><span>{r(data.paidAmount)}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontWeight: 700, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+              </>
+            )}
           </div>
         </div>
         <div style={{ marginTop: 10, fontSize: 12, color: '#567', fontStyle: 'italic' }}>Amount in words: {data.amountInWords}</div>

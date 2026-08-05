@@ -27,6 +27,19 @@ body {
   color: #0f172a;
 }
 
+/* Number inputs app-wide: hide the native up/down spinner. Several screens
+   (billing payment splits, loyalty redemption, batch quantity/stock forms)
+   pair a number input with its own inline actions ("Full", +/- steppers,
+   a ₹ prefix) — the browser's default spinner overlaps or fights those. */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

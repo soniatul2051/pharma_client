@@ -20,3 +20,20 @@ export const createBranch = (payload: CreateBranchInput) => unwrap<Branch>(apiCl
 
 export const updateBranch = (id: string, payload: Partial<CreateBranchInput> & { isActive?: boolean }) =>
   unwrap<Branch>(apiClient.patch(`/branches/${id}`, payload));
+
+export interface BranchAnalytics {
+  period: { from: string; to: string };
+  revenue: number;
+  grossProfit: number;
+  totalExpenses: number;
+  netCashflow: number;
+  invoiceCount: number;
+  avgBillValue: number;
+  customerCount: number;
+  pendingDues: { total: number; count: number };
+  lowStockCount: number;
+  expiringStockCount: number;
+}
+
+export const getBranchAnalytics = (id: string, params: { from: string; to: string }) =>
+  unwrap<BranchAnalytics>(apiClient.get(`/branches/${id}/analytics`, { params }));

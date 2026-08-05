@@ -87,6 +87,12 @@ export default function A4LandscapeWholesale({ data }: { data: SampleInvoice }) 
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${ACCENT}`, marginTop: 6, paddingTop: 8, fontSize: 15, fontWeight: 800, color: ACCENT }}>
             <span>Net Payable</span><span>{r(data.grandTotal)}</span>
           </div>
+          {data.dueAmount > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}><span>Paid</span><span>{r(data.paidAmount)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', fontWeight: 800, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+            </>
+          )}
         </div>
       </div>
 

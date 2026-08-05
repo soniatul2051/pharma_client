@@ -32,6 +32,28 @@ export const createMedicine = (payload: CreateMedicineInput) =>
 export const updateMedicine = (id: string, payload: Partial<CreateMedicineInput> & { isActive?: boolean }) =>
   unwrap<Medicine>(apiClient.patch(`/medicines/${id}`, payload));
 
+export const deleteMedicine = (id: string) => unwrap<null>(apiClient.delete(`/medicines/${id}`));
+
+export interface BulkImportRow {
+  name?: string;
+  genericName?: string;
+  manufacturer?: string;
+  category?: string;
+  unit?: string;
+  hsnCode?: string;
+  gstPercent?: number;
+  barcode?: string;
+}
+
+export interface BulkImportResult {
+  created: number;
+  failed: number;
+  errors: { row: number; message: string }[];
+}
+
+export const bulkImportMedicines = (rows: BulkImportRow[]) =>
+  unwrap<BulkImportResult>(apiClient.post('/medicines/bulk-import', { rows }));
+
 export const listBatchesForMedicine = (medicineId: string, branchId?: string) =>
   unwrap<Batch[]>(apiClient.get(`/medicines/${medicineId}/batches`, { params: { branchId } }));
 

@@ -65,6 +65,12 @@ export default function HalfPageCompact({ data }: { data: SampleInvoice }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `2px solid ${INK}`, marginTop: 3, paddingTop: 4, fontSize: 13, fontWeight: 800 }}>
             <span>Total</span><span>{r(data.grandTotal)}</span>
           </div>
+          {data.dueAmount > 0 && (
+            <>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}><span>Paid</span><span>{r(data.paidAmount)}</span></div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', fontWeight: 800, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+            </>
+          )}
         </div>
       </div>
 

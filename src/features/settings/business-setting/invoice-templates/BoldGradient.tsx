@@ -1,5 +1,5 @@
 import type { SampleInvoice } from './sampleData';
-import { r } from './sampleData';
+import { r, statusTone } from './sampleData';
 import { InvoiceQr } from './InvoiceQr';
 import { InvoiceBankDetails } from './InvoiceBankDetails';
 
@@ -8,6 +8,7 @@ const GRADIENT = 'linear-gradient(120deg, #6a11cb 0%, #2575fc 100%)';
 export default function BoldGradient({ data }: { data: SampleInvoice }) {
   const b = data.business;
   const c = data.customer;
+  const tone = statusTone(data.paymentStatus);
 
   return (
     <div style={{ fontFamily: "'Segoe UI', Arial, sans-serif", color: '#1a1a2e', width: 794, background: '#fff', boxSizing: 'border-box' }}>
@@ -28,7 +29,7 @@ export default function BoldGradient({ data }: { data: SampleInvoice }) {
         <div><span style={{ display: 'block', color: '#9297a8', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.05, marginBottom: 3 }}>Payment</span>{data.paymentMode}</div>
         <div>
           <span style={{ display: 'block', color: '#9297a8', fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.05, marginBottom: 3 }}>Status</span>
-          <span style={{ display: 'inline-block', background: '#e9f9ee', color: '#1a9d52', fontWeight: 700, fontSize: 11, padding: '4px 12px', borderRadius: 20 }}>PAID</span>
+          <span style={{ display: 'inline-block', background: tone.bg, color: tone.fg, fontWeight: 700, fontSize: 11, padding: '4px 12px', borderRadius: 20 }}>{data.paymentStatus}</span>
         </div>
       </div>
 
@@ -81,6 +82,12 @@ export default function BoldGradient({ data }: { data: SampleInvoice }) {
             <div style={{ background: GRADIENT, color: '#fff', borderRadius: 8, marginTop: 8, padding: '12px 14px', fontSize: 17, fontWeight: 800, display: 'flex', justifyContent: 'space-between' }}>
               <span>Grand Total</span><span>{r(data.grandTotal)}</span>
             </div>
+            {data.dueAmount > 0 && (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px' }}><span>Paid</span><span>{r(data.paidAmount)}</span></div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 10px', fontWeight: 700, color: '#c0392b' }}><span>Balance Due</span><span>{r(data.dueAmount)}</span></div>
+              </>
+            )}
           </div>
         </div>
         <div style={{ textAlign: 'right', marginTop: 10, fontSize: 11.5, color: '#9297a8' }}>{data.amountInWords}</div>

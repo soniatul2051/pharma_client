@@ -56,6 +56,8 @@ export interface SampleInvoice {
   isInterState: boolean;
   roundOff: number;
   grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
   amountInWords: string;
   terms: string;
 }
@@ -103,8 +105,26 @@ export const SAMPLE_INVOICE: SampleInvoice = {
   isInterState: false,
   roundOff: 0.18,
   grandTotal: 325.0,
+  paidAmount: 325.0,
+  dueAmount: 0,
   amountInWords: 'Three Hundred Twenty-Five Rupees Only',
   terms: 'Medicines once sold will not be taken back or exchanged. Please check expiry date before use. Store as per label instructions.',
 };
 
 export const r = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Badge color for a printed invoice's paymentStatus label — templates must
+ *  key off the real status, never hardcode a "PAID" look. */
+export const statusTone = (status: string): { bg: string; fg: string } => {
+  switch (status) {
+    case 'PAID IN FULL':
+      return { bg: '#e8f5e9', fg: '#2e7d32' };
+    case 'PARTIALLY PAID':
+      return { bg: '#fff3e0', fg: '#b45f06' };
+    case 'UNPAID':
+    case 'CANCELLED':
+      return { bg: '#fdecea', fg: '#c0392b' };
+    default:
+      return { bg: '#eef1f5', fg: '#555' };
+  }
+};

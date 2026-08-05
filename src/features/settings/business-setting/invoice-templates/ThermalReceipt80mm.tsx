@@ -67,6 +67,12 @@ export default function ThermalReceipt80mm({ data }: { data: SampleInvoice }) {
       <div style={{ ...row, fontSize: 14, fontWeight: 700, borderTop: '1px dashed #000', borderBottom: '3px double #000', padding: '5px 0', marginTop: 4 }}>
         <span>TOTAL</span><span>Rs.{data.grandTotal.toFixed(2)}</span>
       </div>
+      {data.dueAmount > 0 && (
+        <>
+          <div style={{ ...row, padding: '2px 0' }}><span>Paid</span><span>Rs.{data.paidAmount.toFixed(2)}</span></div>
+          <div style={{ ...row, padding: '2px 0', fontWeight: 700 }}><span>BALANCE DUE</span><span>Rs.{data.dueAmount.toFixed(2)}</span></div>
+        </>
+      )}
       <div style={{ fontSize: 9.5, textAlign: 'center', marginTop: 4 }}>Rupees {data.amountInWords.replace(' Only', '')} Only</div>
 
       <div style={dash} />

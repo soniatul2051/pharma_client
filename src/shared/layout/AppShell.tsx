@@ -30,7 +30,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         onMobileClose={() => setMobileOpen(false)}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
         <ShellHeader onMobileMenuOpen={() => setMobileOpen(true)} />
 
         <main className="flex-1 min-h-0 overflow-y-auto" style={{ background: 'var(--content-bg)' }}>
@@ -40,8 +40,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* MOBILE NAV BOTTOM BAR */}
       <div
-        className="md:hidden fixed bottom-0 left-0 right-0 h-16 flex items-center justify-around px-2 z-40 shadow-lg"
-        style={{ background: 'var(--surface)', borderTop: '1px solid var(--border-soft)' }}
+        className="md:hidden fixed bottom-0 left-0 right-0 flex items-stretch justify-around px-2 z-40 shadow-lg"
+        style={{
+          height: 'calc(4rem + env(safe-area-inset-bottom))',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          background: 'var(--surface)',
+          borderTop: '1px solid var(--border-soft)',
+          touchAction: 'manipulation',
+        }}
       >
         {[dashboardLink, mobileQuickLink, supportLink].filter(Boolean).map((link) => {
           if (!link) return null;
@@ -51,7 +57,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <Link
               key={link.path}
               to={link.path}
-              className="flex flex-col items-center justify-center w-12"
+              className="flex flex-col items-center justify-center flex-1 min-w-0"
               style={{ color: isActive ? 'var(--indigo-600)' : 'var(--faint)', fontWeight: isActive ? 600 : 400 }}
             >
               <Icon className="h-5 w-5" />
@@ -61,8 +67,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         })}
 
         <button
+          type="button"
           onClick={() => setMobileOpen(true)}
-          className="flex flex-col items-center justify-center w-12"
+          className="flex flex-col items-center justify-center flex-1 min-w-0"
           style={{ color: 'var(--faint)', background: 'transparent', border: 'none' }}
         >
           <Menu className="h-5 w-5" />
