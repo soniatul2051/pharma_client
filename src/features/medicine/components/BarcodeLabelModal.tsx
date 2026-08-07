@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Barcode from 'react-barcode';
 import { QRCodeSVG } from 'qrcode.react';
 import { Printer, RefreshCw } from 'lucide-react';
@@ -7,14 +8,25 @@ import { Button } from '@/shared/ui/Button';
 import { FormField, Input } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
+import * as businessApi from '@/features/business/api/business.api';
 import type { Medicine } from '@/shared/types';
 import * as medicineApi from '../api/medicine.api';
-import { printBarcodeLabel, type LabelCodeType } from '../lib/printBarcodeLabel';
+import { printBarcodeLabel, type LabelCodeType, type LabelPaperSize } from '../lib/printBarcodeLabel';
 
 const CODE_TYPE_OPTIONS: { value: LabelCodeType; label: string }[] = [
   { value: 'both', label: 'Both' },
   { value: 'barcode', label: 'Barcode Only' },
   { value: 'qr', label: 'QR Code Only' },
+];
+
+const PAPER_SIZE_OPTIONS: { value: LabelPaperSize; label: string; hint: string }[] = [
+  { value: 'a4', label: 'A4 Sheet', hint: 'Multiple labels per sheet, cut with scissors' },
+  { value: 'thermal-40mm', label: '40mm Thermal', hint: '40mm label roll printer, one label per print' },
+  { value: 'thermal-50mm', label: '50mm Thermal', hint: '50mm label roll printer, one label per print' },
+  { value: 'thermal-58mm', label: '58mm Thermal', hint: '58mm label roll printer, one label per print' },
+  { value: 'thermal-80mm', label: '80mm Thermal', hint: '80mm label roll printer, one label per print' },
+  { value: 'custom', label: 'Custom Size', hint: 'Enter your own label width (and optional height) in mm' },
 ];
 
 // '2' + prefix is the GS1 convention for in-store/internal-use codes that were
@@ -31,11 +43,32 @@ interface Props {
 }
 
 export const BarcodeLabelModal: React.FC<Props> = ({ medicine, businessName, onClose, onSaved }) => {
+  const business = useSessionStore((s) => s.business);
+  const setBusiness = useSessionStore((s) => s.setBusiness);
+  const queryClient = useQueryClient();
+
   const [barcode, setBarcode] = useState(medicine.barcode ?? '');
   const [copies, setCopies] = useState(1);
   const [codeType, setCodeType] = useState<LabelCodeType>('both');
+  const [paperSize, setPaperSize] = useState<LabelPaperSize>(business?.labelPaperSize ?? 'a4');
+  const [customWidthMm, setCustomWidthMm] = useState(business?.labelCustomWidthMm ?? 50);
+  const [customHeightMm, setCustomHeightMm] = useState<number | undefined>(business?.labelCustomHeightMm);
+  const [rememberDefault, setRememberDefault] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const saveDefaultSizeMutation = useMutation({
+    mutationFn: () =>
+      businessApi.updateBusiness(business!._id, {
+        labelPaperSize: paperSize,
+        labelCustomWidthMm: paperSize === 'custom' ? customWidthMm : undefined,
+        labelCustomHeightMm: paperSize === 'custom' ? customHeightMm : undefined,
+      }),
+    onSuccess: (updated) => {
+      setBusiness(updated);
+      queryClient.invalidateQueries({ queryKey: ['my-business'] });
+    },
+  });
 
   const dirty = barcode !== (medicine.barcode ?? '');
 
@@ -63,7 +96,16 @@ export const BarcodeLabelModal: React.FC<Props> = ({ medicine, businessName, onC
       barcode,
       copies,
       codeType,
+      paperSize,
+      customWidthMm: paperSize === 'custom' ? customWidthMm : undefined,
+      customHeightMm: paperSize === 'custom' ? customHeightMm : undefined,
     });
+
+    const sizeChanged =
+      business &&
+      (business.labelPaperSize !== paperSize ||
+        (paperSize === 'custom' && (business.labelCustomWidthMm !== customWidthMm || business.labelCustomHeightMm !== customHeightMm)));
+    if (rememberDefault && sizeChanged) saveDefaultSizeMutation.mutate();
   };
 
   return (
@@ -123,6 +165,55 @@ export const BarcodeLabelModal: React.FC<Props> = ({ medicine, businessName, onC
               {codeType !== 'qr' && <Barcode value={barcode} height={40} width={1.4} fontSize={11} margin={4} />}
               {codeType !== 'barcode' && <QRCodeSVG value={barcode} size={64} />}
             </div>
+
+            <FormField label="Paper Size" hint={PAPER_SIZE_OPTIONS.find((opt) => opt.value === paperSize)?.hint}>
+              <div className="grid grid-cols-3 gap-2">
+                {PAPER_SIZE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPaperSize(opt.value)}
+                    className="px-3 py-2 text-xs font-semibold rounded-xl border transition-colors"
+                    style={{
+                      background: paperSize === opt.value ? 'var(--indigo-active)' : 'var(--surface)',
+                      borderColor: paperSize === opt.value ? 'var(--indigo-border)' : 'var(--border)',
+                      color: paperSize === opt.value ? 'var(--indigo-600)' : 'var(--label)',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </FormField>
+
+            {paperSize === 'custom' && (
+              <div className="grid grid-cols-2 gap-2">
+                <FormField label="Width (mm)">
+                  <Input
+                    type="number"
+                    min={20}
+                    max={210}
+                    value={customWidthMm}
+                    onChange={(e) => setCustomWidthMm(Number(e.target.value))}
+                    onBlur={(e) => setCustomWidthMm(Math.max(20, Number(e.target.value) || 20))}
+                  />
+                </FormField>
+                <FormField label="Height (mm)" hint="Optional — leave blank to auto-advance the roll">
+                  <Input
+                    type="number"
+                    min={10}
+                    value={customHeightMm ?? ''}
+                    onChange={(e) => setCustomHeightMm(e.target.value ? Number(e.target.value) : undefined)}
+                    placeholder="auto"
+                  />
+                </FormField>
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              <input type="checkbox" checked={rememberDefault} onChange={(e) => setRememberDefault(e.target.checked)} />
+              Remember this paper size as the default for this business
+            </label>
 
             <FormField label="Copies to Print">
               <Input

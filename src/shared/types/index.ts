@@ -127,6 +127,9 @@ export interface BankAccount {
 export const INVOICE_TEMPLATE_KEYS = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'thermal-80mm', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact'] as const;
 export type InvoiceTemplateKey = (typeof INVOICE_TEMPLATE_KEYS)[number];
 
+export const LABEL_PAPER_SIZE_KEYS = ['a4', 'thermal-40mm', 'thermal-50mm', 'thermal-58mm', 'thermal-80mm', 'custom'] as const;
+export type LabelPaperSizeKey = (typeof LABEL_PAPER_SIZE_KEYS)[number];
+
 export interface Business {
   _id: string;
   businessName: string;
@@ -141,6 +144,9 @@ export interface Business {
   bankDetails?: BankDetails;
   documents?: BusinessDocuments;
   invoiceTemplateKey?: InvoiceTemplateKey;
+  labelPaperSize?: LabelPaperSizeKey;
+  labelCustomWidthMm?: number;
+  labelCustomHeightMm?: number;
   enabledModules: OptionalModule[];
   isFranchise: boolean;
   isActive: boolean;
