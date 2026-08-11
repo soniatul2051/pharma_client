@@ -1295,7 +1295,7 @@ export interface ExtractedBillLine {
   hsn: string | null;
   packSize: string | null;
   quantity: number | null;
-  freeQuantity: number | null;
+  freeQuantity: string | null; // Free/Bonus/Scheme column exactly as printed (e.g. "11+1") — shown as-is
   mrp: number | null;
   rate: number | null;
   discountPercent: number | null;

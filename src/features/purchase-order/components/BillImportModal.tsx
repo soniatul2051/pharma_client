@@ -39,11 +39,9 @@ interface Row {
   packSize: string | null;
   rate: number | null;
   discountPercent: number | null;
-  freeQuantity: number | null;
-  // Paid units only, as printed — kept separate from the editable `quantity`
-  // (which defaults to paid+free, since inventory should count physical
-  // units received) so the cost estimate below is never inflated by free stock.
-  paidQuantity: number;
+  // Free/Bonus/Scheme column exactly as printed (e.g. "11+1") — editable
+  // text, shown as-is and not folded into Qty or any calculation.
+  freeQuantity: string;
   sgstPercent: number | null;
   cgstPercent: number | null;
   gstPercent: number | null;
@@ -58,9 +56,7 @@ const toRows = (lines: ExtractedBillLine[]): Row[] =>
       medicine: best ? { _id: best._id, name: best.name, unit: best.unit } : null,
       batchNo: l.batchNo ?? '',
       expiryDate: l.expiryDate ?? '',
-      // Physical units actually received include any free/bonus stock — only
-      // billing cares about the paid quantity, inventory should count both.
-      quantity: (l.quantity ?? 0) + (l.freeQuantity ?? 0),
+      quantity: l.quantity ?? 0,
       purchasePrice: l.purchasePrice ?? 0,
       sellingPrice: l.mrp ?? 0,
       include: !!best,
@@ -68,8 +64,7 @@ const toRows = (lines: ExtractedBillLine[]): Row[] =>
       packSize: l.packSize,
       rate: l.rate,
       discountPercent: l.discountPercent,
-      freeQuantity: l.freeQuantity,
-      paidQuantity: l.quantity ?? 0,
+      freeQuantity: l.freeQuantity ?? '',
       sgstPercent: l.sgstPercent,
       cgstPercent: l.cgstPercent,
       gstPercent: l.gstPercent,
@@ -224,12 +219,12 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
     }
   };
 
-  // Priced on paid quantity only (free units cost nothing) so this lines up
-  // with what the physical invoice actually charges, GST included — the
-  // number a pharmacist can sanity-check against the bill's own grand total.
+  // GST included on top so this lines up with what the physical invoice
+  // actually charges — the number a pharmacist can sanity-check against the
+  // bill's own grand total.
   const includedRows = rows?.filter((r) => r.include) ?? [];
-  const subtotal = includedRows.reduce((s, r) => s + r.paidQuantity * r.purchasePrice, 0);
-  const gstTotal = includedRows.reduce((s, r) => s + (r.paidQuantity * r.purchasePrice * (r.gstPercent ?? 0)) / 100, 0);
+  const subtotal = includedRows.reduce((s, r) => s + r.quantity * r.purchasePrice, 0);
+  const gstTotal = includedRows.reduce((s, r) => s + (r.quantity * r.purchasePrice * (r.gstPercent ?? 0)) / 100, 0);
   const grandTotal = subtotal + gstTotal;
 
   return (
@@ -355,11 +350,10 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
                       </td>
                       <td className="px-2.5 py-2 align-top w-20">
                         <Input type="number" min={0} value={row.quantity} onChange={(e) => updateRow(i, { quantity: Number(e.target.value) })} className="py-1! px-2! text-xs" />
-                        {!!row.freeQuantity && (
-                          <div className="text-[10px] text-emerald-600 mt-0.5">{row.paidQuantity} paid + {row.freeQuantity} free</div>
-                        )}
                       </td>
-                      <td className="px-2.5 py-2 align-top w-14 text-xs text-slate-500 whitespace-nowrap">{row.freeQuantity ?? '—'}</td>
+                      <td className="px-2.5 py-2 align-top w-16">
+                        <Input value={row.freeQuantity} onChange={(e) => updateRow(i, { freeQuantity: e.target.value })} placeholder="—" className="py-1! px-2! text-xs" />
+                      </td>
                       <td className="px-2.5 py-2 align-top w-20 text-xs text-slate-500 whitespace-nowrap">{row.rate != null ? currency(row.rate) : '—'}</td>
                       <td className="px-2.5 py-2 align-top w-16 text-xs text-slate-500 whitespace-nowrap">{row.discountPercent != null ? `${row.discountPercent}%` : '—'}</td>
                       <td className="px-2.5 py-2 align-top w-24">
