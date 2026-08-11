@@ -27,7 +27,7 @@ export const getEwayBillExport = (params: { threshold?: number; from?: string; t
 export interface LicenseAlert {
   scope: 'business' | 'branch';
   name: string;
-  type: 'drugLicense' | 'shopLicense';
+  type: 'drugLicense' | 'shopLicense' | 'gstRegistration';
   expiry: string;
 }
 

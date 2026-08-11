@@ -12,6 +12,7 @@ import { refLabel } from '@/shared/lib/refs';
 import { toast } from '@/shared/stores/toastStore';
 import type { Doctor, Customer } from '@/shared/types';
 import * as customerApi from '@/features/customer/api/customer.api';
+import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import * as doctorApi from '../api/doctor.api';
 import { DoctorFormDrawer } from './DoctorFormDrawer';
 
@@ -57,12 +58,20 @@ export const DoctorsAndPrescriptions: React.FC = () => {
 
   const { data: allDoctors } = useQuery({ queryKey: ['doctors-for-select'], queryFn: doctorApi.listDoctors });
 
+  const { data: customerInvoices } = useQuery({
+    queryKey: ['customer-invoices-for-rx-link', customer?._id],
+    queryFn: () => invoiceApi.listInvoices({ customerId: customer!._id, limit: 20 }),
+    enabled: !!customer,
+  });
+
   const [uploadDoctorId, setUploadDoctorId] = useState('');
   const [refillDueDate, setRefillDueDate] = useState('');
   const [uploadNotes, setUploadNotes] = useState('');
+  const [uploadInvoiceId, setUploadInvoiceId] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [linkingRxId, setLinkingRxId] = useState<string | null>(null);
 
   const [allergiesInput, setAllergiesInput] = useState('');
   const [conditionsInput, setConditionsInput] = useState('');
@@ -87,6 +96,7 @@ export const DoctorsAndPrescriptions: React.FC = () => {
         doctorId: uploadDoctorId || undefined,
         refillDueDate: refillDueDate || undefined,
         notes: uploadNotes || undefined,
+        linkedInvoiceId: uploadInvoiceId || undefined,
         file,
       });
       toast.success('Prescription uploaded');
@@ -94,11 +104,25 @@ export const DoctorsAndPrescriptions: React.FC = () => {
       setUploadDoctorId('');
       setRefillDueDate('');
       setUploadNotes('');
+      setUploadInvoiceId('');
       refetchRx();
     } catch (err) {
       setUploadError(apiErrorMessage(err, 'Could not upload prescription.'));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleLinkInvoice = async (prescriptionId: string, invoiceId: string) => {
+    setLinkingRxId(prescriptionId);
+    try {
+      await doctorApi.linkPrescriptionInvoice(prescriptionId, invoiceId);
+      toast.success('Linked to invoice');
+      refetchRx();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not link this invoice.'));
+    } finally {
+      setLinkingRxId(null);
     }
   };
 
@@ -248,6 +272,14 @@ export const DoctorsAndPrescriptions: React.FC = () => {
                 <FormField label="Notes">
                   <Textarea value={uploadNotes} onChange={(e) => setUploadNotes(e.target.value)} />
                 </FormField>
+                <FormField label="Link to Invoice" hint="Optional — connect this prescription to the sale it was billed against">
+                  <Select value={uploadInvoiceId} onChange={(e) => setUploadInvoiceId(e.target.value)}>
+                    <option value="">None</option>
+                    {customerInvoices?.docs.map((inv) => (
+                      <option key={inv._id} value={inv._id}>{inv.invNo} — ₹{inv.grandTotal}</option>
+                    ))}
+                  </Select>
+                </FormField>
                 <FormField label="Prescription File" required>
                   <input type="file" accept="image/*,.pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-xs" />
                 </FormField>
@@ -283,14 +315,14 @@ export const DoctorsAndPrescriptions: React.FC = () => {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200">
-                        {['Uploaded', 'Doctor', 'Refill Due', 'Notes', 'File'].map((h) => (
+                        {['Uploaded', 'Doctor', 'Refill Due', 'Notes', 'Invoice', 'File'].map((h) => (
                           <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {!prescriptions || prescriptions.length === 0 ? (
-                        <tr><td colSpan={5} className="px-4 py-10"><EmptyState title="No prescriptions yet" message="Upload the first prescription for this customer." /></td></tr>
+                        <tr><td colSpan={6} className="px-4 py-10"><EmptyState title="No prescriptions yet" message="Upload the first prescription for this customer." /></td></tr>
                       ) : (
                         prescriptions.map((rx) => (
                           <tr key={rx._id} className="hover:bg-slate-50/60">
@@ -298,6 +330,23 @@ export const DoctorsAndPrescriptions: React.FC = () => {
                             <td className="px-4 py-3 text-slate-600">{rx.doctorId ? refLabel(rx.doctorId) : '—'}</td>
                             <td className="px-4 py-3">{rx.refillDueDate ? <Badge tone="amber">{new Date(rx.refillDueDate).toLocaleDateString('en-IN')}</Badge> : '—'}</td>
                             <td className="px-4 py-3 text-slate-500">{rx.notes || '—'}</td>
+                            <td className="px-4 py-3">
+                              {rx.linkedInvoiceId ? (
+                                <Badge tone="emerald">{typeof rx.linkedInvoiceId === 'string' ? 'Linked' : rx.linkedInvoiceId.invNo}</Badge>
+                              ) : (
+                                <Select
+                                  value=""
+                                  disabled={linkingRxId === rx._id}
+                                  onChange={(e) => e.target.value && handleLinkInvoice(rx._id, e.target.value)}
+                                  className="!h-7 !text-[11px] !py-0"
+                                >
+                                  <option value="">Link…</option>
+                                  {customerInvoices?.docs.map((inv) => (
+                                    <option key={inv._id} value={inv._id}>{inv.invNo}</option>
+                                  ))}
+                                </Select>
+                              )}
+                            </td>
                             <td className="px-4 py-3">
                               <a href={rx.fileUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">View</a>
                             </td>

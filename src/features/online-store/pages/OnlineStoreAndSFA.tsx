@@ -8,12 +8,13 @@ import { Button } from '@/shared/ui/Button';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
-import { refLabel } from '@/shared/lib/refs';
+import { refId, refLabel } from '@/shared/lib/refs';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { OnlineOrderStatus, VisitType, type OnlineOrder, type Customer, type Medicine } from '@/shared/types';
 import * as customerApi from '@/features/customer/api/customer.api';
 import * as medicineApi from '@/features/medicine/api/medicine.api';
+import * as userApi from '@/features/user/api/user.api';
 import * as storeApi from '../api/onlineStore.api';
 
 type Tab = 'orders' | 'sfa';
@@ -37,6 +38,10 @@ export const OnlineStoreAndSFA: React.FC = () => {
     enabled: tab === 'orders',
   });
 
+  // FR-4.9: delivery-partner assignment picks from staff users on the business.
+  const { data: staffUsers } = useQuery({ queryKey: ['users'], queryFn: userApi.listUsers, enabled: tab === 'orders' });
+  const [assigningId, setAssigningId] = useState<string | null>(null);
+
   const advanceStatus = async (order: OnlineOrder) => {
     const idx = ORDER_STATUS_FLOW.indexOf(order.status);
     const next = ORDER_STATUS_FLOW[idx + 1];
@@ -53,11 +58,44 @@ export const OnlineStoreAndSFA: React.FC = () => {
     }
   };
 
+  const handleAssignDeliveryPartner = async (order: OnlineOrder, deliveryPartnerId: string) => {
+    if (!deliveryPartnerId) return;
+    setAssigningId(order._id);
+    try {
+      await storeApi.assignDeliveryPartner(order._id, deliveryPartnerId);
+      toast.success('Delivery partner assigned');
+      queryClient.invalidateQueries({ queryKey: ['online-orders'] });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not assign delivery partner.'));
+    } finally {
+      setAssigningId(null);
+    }
+  };
+
   const columns: Column<OnlineOrder>[] = [
     { key: 'customer', header: 'Customer', render: (o) => <div className="font-semibold text-slate-800">{refLabel(o.customerId)}</div> },
     { key: 'items', header: 'Items', render: (o) => o.items.length },
     { key: 'source', header: 'Source', render: (o) => <Badge tone="slate">{o.source}</Badge> },
     { key: 'status', header: 'Status', render: (o) => <StatusBadge status={o.status} /> },
+    {
+      key: 'delivery',
+      header: 'Delivery Partner',
+      render: (o) =>
+        o.deliveryAddress ? (
+          <select
+            value={o.deliveryPartnerId ? refId(o.deliveryPartnerId) : ''}
+            onChange={(e) => { e.stopPropagation(); handleAssignDeliveryPartner(o, e.target.value); }}
+            onClick={(e) => e.stopPropagation()}
+            disabled={assigningId === o._id}
+            className="text-xs rounded-lg border border-slate-200 py-1 px-1.5 text-slate-600 disabled:opacity-50"
+          >
+            <option value="">Unassigned</option>
+            {staffUsers?.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
+          </select>
+        ) : (
+          <span className="text-[11px] text-slate-300">— pickup —</span>
+        ),
+    },
     {
       key: 'actions',
       header: '',

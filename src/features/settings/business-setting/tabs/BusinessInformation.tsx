@@ -22,8 +22,8 @@ export const BusinessInformation: React.FC = () => {
   const { data: business, isLoading } = useQuery(businessQueryOptions);
 
   const [form, setForm] = useState({
-    businessName: '', gstin: '', drugLicenseNo: '', drugLicenseExpiry: '', phone: '', email: '',
-    addressLine: '', city: '', state: '', stateCode: '', pinCode: '', country: 'India',
+    businessName: '', gstin: '', gstRegistrationExpiry: '', drugLicenseNo: '', drugLicenseExpiry: '', phone: '', email: '',
+    addressLine: '', city: '', state: '', stateCode: '', pinCode: '', country: 'India', idleTimeoutMinutes: '30',
   });
   const [enabledModules, setEnabledModules] = useState<OptionalModule[]>([]);
 
@@ -32,6 +32,7 @@ export const BusinessInformation: React.FC = () => {
     setForm({
       businessName: business.businessName ?? '',
       gstin: business.gstin ?? '',
+      gstRegistrationExpiry: business.gstRegistrationExpiry ? business.gstRegistrationExpiry.slice(0, 10) : '',
       drugLicenseNo: business.drugLicenseNo ?? '',
       drugLicenseExpiry: business.drugLicenseExpiry ? business.drugLicenseExpiry.slice(0, 10) : '',
       phone: business.phone ?? '',
@@ -42,6 +43,7 @@ export const BusinessInformation: React.FC = () => {
       stateCode: business.address?.stateCode ?? '',
       pinCode: business.address?.pinCode ?? '',
       country: business.address?.country ?? 'India',
+      idleTimeoutMinutes: String(business.idleTimeoutMinutes ?? 30),
     });
     setEnabledModules(business.enabledModules ?? []);
   }, [business]);
@@ -55,6 +57,7 @@ export const BusinessInformation: React.FC = () => {
       return businessApi.updateBusiness(business._id, {
         businessName: form.businessName,
         gstin: clean(form.gstin),
+        gstRegistrationExpiry: form.gstRegistrationExpiry || undefined,
         drugLicenseNo: clean(form.drugLicenseNo),
         // class-validator's @IsOptional() doesn't skip '' — convert to undefined here.
         drugLicenseExpiry: form.drugLicenseExpiry || undefined,
@@ -69,6 +72,7 @@ export const BusinessInformation: React.FC = () => {
           country: clean(form.country),
         },
         enabledModules,
+        idleTimeoutMinutes: Number(form.idleTimeoutMinutes) || 0,
       });
     },
     onSuccess: (updated) => {
@@ -93,6 +97,9 @@ export const BusinessInformation: React.FC = () => {
           </FormField>
           <FormField label="GSTIN">
             <Input value={form.gstin} onChange={(e) => setForm((f) => ({ ...f, gstin: e.target.value.toUpperCase() }))} placeholder="22AAAAA0000A1Z5" />
+          </FormField>
+          <FormField label="GST Registration Expiry">
+            <Input type="date" value={form.gstRegistrationExpiry} onChange={(e) => setForm((f) => ({ ...f, gstRegistrationExpiry: e.target.value }))} />
           </FormField>
           <FormField label="Drug License No">
             <Input value={form.drugLicenseNo} onChange={(e) => setForm((f) => ({ ...f, drugLicenseNo: e.target.value }))} />
@@ -133,6 +140,13 @@ export const BusinessInformation: React.FC = () => {
             <Input value={form.country} onChange={(e) => setForm((f) => ({ ...f, country: e.target.value }))} />
           </FormField>
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <h3 className="text-sm font-bold text-slate-800">Security</h3>
+        <FormField label="Idle Session Timeout (minutes)" hint="Auto-logs out an inactive user after this many minutes. Set to 0 to disable.">
+          <Input type="number" min={0} value={form.idleTimeoutMinutes} onChange={(e) => setForm((f) => ({ ...f, idleTimeoutMinutes: e.target.value }))} className="max-w-[160px]" />
+        </FormField>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">

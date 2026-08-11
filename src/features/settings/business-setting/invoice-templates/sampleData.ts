@@ -14,6 +14,15 @@ export interface SampleInvoiceItem {
   mrp?: number;
   tradeRate?: number;
   schemePercent?: number;
+  // Distributor-bill-only fields — bonus/free units on the pack (e.g. "10+1")
+  // and the pack/case size (e.g. "10X10"), plus the per-line tax breakup used
+  // by the GST-slab summary table on WholesaleGstSlab.
+  freeQty?: string;
+  packSize?: string;
+  taxableValue?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
 }
 
 export interface SampleInvoice {
@@ -91,11 +100,11 @@ export const SAMPLE_INVOICE: SampleInvoice = {
   paymentMode: 'UPI',
   paymentStatus: 'PAID IN FULL',
   items: [
-    { name: 'Paracetamol 500mg Tab (Strip of 10)', batchNo: 'B4521', expiry: '08/27', hsnCode: '3004', quantity: 2, rate: 28.0, discountPercent: 5, gstPercent: 12, amount: 59.58, mrp: 32.0, tradeRate: 24.5, schemePercent: 3 },
-    { name: 'Amoxicillin 250mg Cap (Strip of 10)', batchNo: 'A1187', expiry: '03/27', hsnCode: '3004', quantity: 1, rate: 78.0, discountPercent: 5, gstPercent: 12, amount: 83.0, isRx: true, mrp: 88.0, tradeRate: 68.0, schemePercent: 2 },
-    { name: 'Cetirizine 10mg Tab (Strip of 10)', batchNo: 'C9012', expiry: '11/26', hsnCode: '3004', quantity: 1, rate: 19.0, discountPercent: 5, gstPercent: 12, amount: 20.21, mrp: 22.0, tradeRate: 16.5, schemePercent: 0 },
-    { name: 'ORS Rehydration Sachet', batchNo: 'O3345', expiry: '06/27', hsnCode: '3004', quantity: 3, rate: 18.0, discountPercent: 0, gstPercent: 5, amount: 56.7, mrp: 20.0, tradeRate: 15.5, schemePercent: 5 },
-    { name: 'Vitamin D3 60K Cap (Strip of 4)', batchNo: 'V7788', expiry: '01/28', hsnCode: '3004', quantity: 1, rate: 99.0, discountPercent: 5, gstPercent: 12, amount: 105.33, mrp: 112.0, tradeRate: 86.0, schemePercent: 3 },
+    { name: 'Paracetamol 500mg Tab (Strip of 10)', batchNo: 'B4521', expiry: '08/27', hsnCode: '3004', quantity: 2, rate: 28.0, discountPercent: 5, gstPercent: 12, amount: 59.58, mrp: 32.0, tradeRate: 24.5, schemePercent: 3, freeQty: '10+1', packSize: '10X10', taxableValue: 53.2, cgstAmount: 3.19, sgstAmount: 3.19 },
+    { name: 'Amoxicillin 250mg Cap (Strip of 10)', batchNo: 'A1187', expiry: '03/27', hsnCode: '3004', quantity: 1, rate: 78.0, discountPercent: 5, gstPercent: 12, amount: 83.0, isRx: true, mrp: 88.0, tradeRate: 68.0, schemePercent: 2, freeQty: '—', packSize: '10X10', taxableValue: 74.1, cgstAmount: 4.45, sgstAmount: 4.45 },
+    { name: 'Cetirizine 10mg Tab (Strip of 10)', batchNo: 'C9012', expiry: '11/26', hsnCode: '3004', quantity: 1, rate: 19.0, discountPercent: 5, gstPercent: 12, amount: 20.21, mrp: 22.0, tradeRate: 16.5, schemePercent: 0, freeQty: '—', packSize: '10X15', taxableValue: 18.05, cgstAmount: 1.08, sgstAmount: 1.08 },
+    { name: 'ORS Rehydration Sachet', batchNo: 'O3345', expiry: '06/27', hsnCode: '3004', quantity: 3, rate: 18.0, discountPercent: 0, gstPercent: 5, amount: 56.7, mrp: 20.0, tradeRate: 15.5, schemePercent: 5, freeQty: '5+1', packSize: '1 PIC', taxableValue: 54.0, cgstAmount: 1.35, sgstAmount: 1.35 },
+    { name: 'Vitamin D3 60K Cap (Strip of 4)', batchNo: 'V7788', expiry: '01/28', hsnCode: '3004', quantity: 1, rate: 99.0, discountPercent: 5, gstPercent: 12, amount: 105.33, mrp: 112.0, tradeRate: 86.0, schemePercent: 3, freeQty: '—', packSize: '4X10', taxableValue: 94.05, cgstAmount: 5.64, sgstAmount: 5.64 },
   ],
   subtotal: 306.0,
   discountAmount: 12.6,

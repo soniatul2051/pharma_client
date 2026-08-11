@@ -95,6 +95,9 @@ export const Auth: React.FC = () => {
   // Login inputs
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // FR-1.2: phone is an additional alternative to the primary email login.
+  const [loginMethod, setLoginMethod] = useState<'email' | 'phone'>('email');
+  const [loginPhone, setLoginPhone] = useState('');
 
   // OTP (2FA) inputs
   const [otp, setOtp] = useState('');
@@ -123,8 +126,13 @@ export const Auth: React.FC = () => {
     setError('');
     setLoading(true);
     try {
-      const result = await authApi.login(email, password);
+      const identifier = loginMethod === 'email' ? { email } : { phone: loginPhone };
+      const result = await authApi.login(identifier, password);
       if (result.requiresOtp) {
+        // 2FA OTP is always keyed by the account's email (otp.service.ts),
+        // even when the user authenticated with phone+password — capture it
+        // here so the OTP-verify step below has the right identifier.
+        if (result.email) setEmail(result.email);
         setView('otp');
         return;
       }
@@ -134,7 +142,7 @@ export const Auth: React.FC = () => {
         navigate('/');
       }
     } catch (err) {
-      setError(apiErrorMessage(err, 'Invalid email or password.'));
+      setError(apiErrorMessage(err, loginMethod === 'email' ? 'Invalid email or password.' : 'Invalid phone number or password.'));
     } finally {
       setLoading(false);
     }
@@ -301,18 +309,43 @@ export const Auth: React.FC = () => {
 
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className={labelClass}>Email address</label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className={`${inputBase} pl-10 pr-3`}
-                      placeholder="jane@sunrisemedicals.com"
-                    />
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
+                      {loginMethod === 'email' ? 'Email address' : 'Phone number'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => { setLoginMethod((m) => (m === 'email' ? 'phone' : 'email')); setError(''); }}
+                      className="text-[12px] font-semibold text-indigo-600 hover:text-indigo-700"
+                    >
+                      {loginMethod === 'email' ? 'Use phone instead' : 'Use email instead'}
+                    </button>
                   </div>
+                  {loginMethod === 'email' ? (
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className={`${inputBase} pl-10 pr-3`}
+                        placeholder="jane@sunrisemedicals.com"
+                      />
+                    </div>
+                  ) : (
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="tel"
+                        required
+                        value={loginPhone}
+                        onChange={(e) => setLoginPhone(e.target.value)}
+                        className={`${inputBase} pl-10 pr-3`}
+                        placeholder="9876543210"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div>

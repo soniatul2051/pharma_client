@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Snowflake, AlertTriangle } from 'lucide-react';
+import { Plus, Snowflake, AlertTriangle, ScrollText, Truck } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Modal } from '@/shared/ui/Modal';
@@ -11,14 +11,27 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
-import { StockAdjustmentType, type Medicine, type Batch } from '@/shared/types';
+import { StockAdjustmentType, MANUAL_STOCK_ADJUSTMENT_TYPES, type Medicine, type Batch } from '@/shared/types';
+import { refLabel } from '@/shared/lib/refs';
 import * as medicineApi from '../api/medicine.api';
 import type { CreateBatchInput } from '../api/medicine.api';
 import * as assetApi from '@/features/asset/api/asset.api';
+import * as supplierApi from '@/features/supplier/api/supplier.api';
+import * as purchaseOrderApi from '@/features/purchase-order/api/purchaseOrder.api';
+import { StockLedgerTab } from './StockLedgerTab';
+import { MedicineSuppliersTab } from './MedicineSuppliersTab';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-const emptyBatchForm = (medicineId: string, branchId: string): CreateBatchInput => ({
+// "No supplier" — the only case where adding stock here should be logged as
+// opening/found stock rather than a real purchase (see NO_SUPPLIER handling below).
+const NO_SUPPLIER = '';
+
+interface AddBatchForm extends CreateBatchInput {
+  supplierId: string;
+}
+
+const emptyBatchForm = (medicineId: string, branchId: string): AddBatchForm => ({
   medicineId,
   branchId,
   batchNo: '',
@@ -27,14 +40,27 @@ const emptyBatchForm = (medicineId: string, branchId: string): CreateBatchInput 
   sellingPrice: 0,
   quantity: 0,
   rackLocation: '',
+  supplierId: NO_SUPPLIER,
 });
 
+// Only the types a user can pick manually — matches backend's mongoose enum exactly
+// (medical/backend .../stockAdjustment.model.ts). Previously this drifted out of sync
+// (e.g. sent "write_off" instead of "expiry_write_off"), which made the adjustment
+// silently fail server-side validation for anyone picking "Write-off".
 const ADJUSTMENT_LABELS: Record<StockAdjustmentType, string> = {
   [StockAdjustmentType.DAMAGE]: 'Damage',
   [StockAdjustmentType.BREAKAGE]: 'Breakage',
-  [StockAdjustmentType.WRITE_OFF]: 'Write-off',
+  [StockAdjustmentType.EXPIRY_WRITE_OFF]: 'Expiry Write-off',
   [StockAdjustmentType.THEFT]: 'Theft',
   [StockAdjustmentType.RECOUNT]: 'Recount correction',
+  [StockAdjustmentType.OPENING_STOCK]: 'Opening Stock',
+  [StockAdjustmentType.SALE_DEDUCTION]: 'Sale',
+  [StockAdjustmentType.SALE_RETURN]: 'Sale Return',
+  [StockAdjustmentType.PURCHASE_RECEIPT]: 'Purchase Receipt',
+  [StockAdjustmentType.PURCHASE_RETURN]: 'Purchase Return',
+  [StockAdjustmentType.EXPIRED_SALE_OVERRIDE]: 'Expired Sale Override',
+  [StockAdjustmentType.STOCK_TRANSFER_OUT]: 'Transfer Out',
+  [StockAdjustmentType.STOCK_TRANSFER_IN]: 'Transfer In',
 };
 
 const isExpiringSoon = (expiryDate: string, alertDays: number) => {
@@ -46,17 +72,28 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const queryClient = useQueryClient();
   const [showAddForm, setShowAddForm] = useState(false);
-  const [batchForm, setBatchForm] = useState<CreateBatchInput>(emptyBatchForm(medicine._id, activeBranchId ?? ''));
+  const [batchForm, setBatchForm] = useState<AddBatchForm>(emptyBatchForm(medicine._id, activeBranchId ?? ''));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [adjustBatch, setAdjustBatch] = useState<Batch | null>(null);
   const [clearingExcursionFor, setClearingExcursionFor] = useState<Batch | null>(null);
   const [clearingExcursion, setClearingExcursion] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showSuppliers, setShowSuppliers] = useState(false);
 
   const { data: batches, isLoading } = useQuery({
     queryKey: ['batches', medicine._id, activeBranchId],
     queryFn: () => medicineApi.listBatchesForMedicine(medicine._id, activeBranchId ?? undefined),
     enabled: !!activeBranchId,
+  });
+
+  // Suppliers this batch can be attributed to — every real purchase should be
+  // linked to one so payables and purchase history stay accurate (a shop owner
+  // needs to know "what did I buy from X" and "how much do I owe X").
+  const { data: suppliers } = useQuery({
+    queryKey: ['suppliers-for-batch'],
+    queryFn: () => supplierApi.listSuppliers({ limit: 200 }),
+    enabled: showAddForm,
   });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['batches', medicine._id, activeBranchId] });
@@ -66,8 +103,20 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
     setError('');
     setSaving(true);
     try {
-      await medicineApi.createBatch(batchForm);
-      toast.success('Batch added');
+      const { supplierId, rackLocation, ...rest } = batchForm;
+      if (supplierId) {
+        // Real purchase — goes through the same goods-received path as a formal
+        // PO receipt: tops up the batch, credits the supplier's payable balance,
+        // and logs a PURCHASE_RECEIPT stock-ledger entry (no purchaseOrderId
+        // needed, this endpoint supports ad-hoc receipts). Its DTO is whitelist-only
+        // and has no rackLocation field, so that field can't travel through this path.
+        await purchaseOrderApi.goodsReceivedNote({ ...rest, supplierId });
+        toast.success('Batch added and supplier payable updated');
+      } else {
+        // No supplier given — genuinely opening/found stock, not a purchase.
+        await medicineApi.createBatch({ ...rest, rackLocation });
+        toast.success('Batch added');
+      }
       setShowAddForm(false);
       setBatchForm(emptyBatchForm(medicine._id, activeBranchId ?? ''));
       refresh();
@@ -107,15 +156,50 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
           <EmptyState title="No branch selected" message="Select an active branch to view and manage batches." />
         ) : (
           <div className="space-y-4">
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button size="sm" variant="secondary" icon={Truck} onClick={() => setShowSuppliers((v) => !v)}>
+                {showSuppliers ? 'Hide Suppliers' : 'Suppliers'}
+              </Button>
+              <Button size="sm" variant="secondary" icon={ScrollText} onClick={() => setShowHistory((v) => !v)}>
+                {showHistory ? 'Hide History' : 'Stock History'}
+              </Button>
               <Button size="sm" icon={Plus} onClick={() => setShowAddForm((v) => !v)}>
                 {showAddForm ? 'Cancel' : 'Add Batch'}
               </Button>
             </div>
 
+            {showSuppliers && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <MedicineSuppliersTab medicineId={medicine._id} />
+              </div>
+            )}
+
+            {showHistory && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <StockLedgerTab medicineId={medicine._id} compact />
+              </div>
+            )}
+
             {showAddForm && (
               <form onSubmit={handleAddBatch} className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
                 {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
+                <FormField
+                  label="Supplier"
+                  hint="Who this stock was bought from — links it to their purchase history and payable balance. Leave blank only for opening/found stock that wasn't purchased."
+                >
+                  <Select
+                    value={batchForm.supplierId}
+                    onChange={(e) => setBatchForm((f) => ({ ...f, supplierId: e.target.value }))}
+                  >
+                    <option value={NO_SUPPLIER}>— No supplier (opening / found stock) —</option>
+                    {suppliers?.docs.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name}
+                        {s.payableBalance > 0 ? ` (owe ${currency(s.payableBalance)})` : ''}
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Batch No" required>
                     <Input
@@ -162,13 +246,15 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                     />
                   </FormField>
                 </div>
-                <FormField label="Rack Location">
-                  <Input
-                    value={batchForm.rackLocation}
-                    onChange={(e) => setBatchForm((f) => ({ ...f, rackLocation: e.target.value }))}
-                    placeholder={medicine.rackLocation || 'A1-04'}
-                  />
-                </FormField>
+                {!batchForm.supplierId && (
+                  <FormField label="Rack Location">
+                    <Input
+                      value={batchForm.rackLocation}
+                      onChange={(e) => setBatchForm((f) => ({ ...f, rackLocation: e.target.value }))}
+                      placeholder={medicine.rackLocation || 'A1-04'}
+                    />
+                  </FormField>
+                )}
                 <div className="flex justify-end">
                   <Button type="submit" size="sm" loading={saving}>
                     Save Batch
@@ -182,7 +268,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200">
-                      {['Batch No', 'Expiry', 'Qty', 'MRP', 'Rack', 'Status', ''].map((h) => (
+                      {['Batch No', 'Expiry', 'Qty', 'MRP', 'Supplier', 'Rack', 'Status', ''].map((h) => (
                         <th key={h} className="text-left px-3 py-2.5 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
                           {h}
                         </th>
@@ -192,11 +278,11 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                   <tbody className="divide-y divide-slate-100">
                     {isLoading ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-8 text-center text-xs text-slate-400">Loading…</td>
+                        <td colSpan={8} className="px-3 py-8 text-center text-xs text-slate-400">Loading…</td>
                       </tr>
                     ) : !batches || batches.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-3 py-8">
+                        <td colSpan={8} className="px-3 py-8">
                           <EmptyState title="No batches yet" message="Add a batch to start tracking stock for this medicine." />
                         </td>
                       </tr>
@@ -209,6 +295,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                           </td>
                           <td className="px-3 py-2.5 text-slate-600">{b.quantity}</td>
                           <td className="px-3 py-2.5 text-slate-600">{currency(b.sellingPrice)}</td>
+                          <td className="px-3 py-2.5 text-slate-500">{b.supplierId ? refLabel(b.supplierId) : '—'}</td>
                           <td className="px-3 py-2.5 text-slate-500">{b.rackLocation || '—'}</td>
                           <td className="px-3 py-2.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
@@ -332,7 +419,7 @@ const StockAdjustModal: React.FC<{ batch: Batch; onClose: () => void; onAdjusted
         <p className="text-xs text-slate-500">Current quantity: <span className="font-semibold text-slate-700">{batch.quantity}</span></p>
         <FormField label="Adjustment Type" required>
           <Select value={type} onChange={(e) => setType(e.target.value as StockAdjustmentType)}>
-            {Object.values(StockAdjustmentType).map((t) => (
+            {MANUAL_STOCK_ADJUSTMENT_TYPES.map((t) => (
               <option key={t} value={t}>
                 {ADJUSTMENT_LABELS[t]}
               </option>

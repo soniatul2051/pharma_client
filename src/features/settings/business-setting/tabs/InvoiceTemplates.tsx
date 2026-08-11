@@ -32,8 +32,9 @@ function PreviewModal({ templateKey, onClose, onUse }: { templateKey: InvoiceTem
   const meta = TEMPLATES[templateKey];
   const TemplateComp = meta.Component;
   // Fit whatever the template's native width is (794 portrait, 1123 landscape,
-  // 302 thermal) into the modal's ~780px content area.
-  const scale = meta.printWidth === 302 ? 0.9 : Math.min(1, 780 / meta.printWidth);
+  // 302/219 thermal) into the modal's ~780px content area — thermal widths
+  // get a fixed 0.9 so a narrow receipt doesn't render tiny at scale 1.
+  const scale = meta.category === 'pos' ? 0.9 : Math.min(1, 780 / meta.printWidth);
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/55 overflow-y-auto py-6 flex items-start justify-center" onClick={onClose}>
@@ -62,7 +63,7 @@ export const InvoiceTemplates: React.FC = () => {
   const queryClient = useQueryClient();
   const { data: business } = useQuery(businessQueryOptions);
   const [previewKey, setPreviewKey] = useState<InvoiceTemplateKey | null>(null);
-  const [filter, setFilter] = useState<'all' | 'gst' | 'pos'>('all');
+  const [filter, setFilter] = useState<'all' | 'gst' | 'pos' | 'wholesale'>('all');
 
   const savedKey: InvoiceTemplateKey = business?.invoiceTemplateKey ?? DEFAULT_TEMPLATE_KEY;
   const filteredKeys = TEMPLATE_ORDER.filter((k) => filter === 'all' || TEMPLATES[k].category === filter);
@@ -83,12 +84,12 @@ export const InvoiceTemplates: React.FC = () => {
       <PageHeader title="Invoice Templates" subtitle="Choose the default print format for sale invoices" />
 
       <div className="flex gap-1.5">
-        {(['all', 'gst', 'pos'] as const).map((f) => (
+        {(['all', 'gst', 'wholesale', 'pos'] as const).map((f) => (
           <button
             key={f} onClick={() => setFilter(f)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${filter === f ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-white text-slate-500'}`}
           >
-            {f === 'all' ? 'All Formats' : f === 'gst' ? 'GST Invoices' : 'POS / Receipts'}
+            {f === 'all' ? 'All Formats' : f === 'gst' ? 'GST Invoices' : f === 'wholesale' ? 'Wholesale / B2B' : 'POS / Receipts'}
           </button>
         ))}
       </div>
@@ -109,7 +110,11 @@ export const InvoiceTemplates: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold text-slate-900">{meta.label}</p>
                   {isDefault && <span className="text-[9px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">DEFAULT</span>}
-                  {meta.printWidth === 302 && !isDefault && <span className="text-[9px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">80MM</span>}
+                  {meta.category === 'pos' && !isDefault && (
+                    <span className="text-[9px] font-bold text-indigo-600 bg-indigo-50 rounded px-1.5 py-0.5">
+                      {key === 'thermal-58mm' ? '58MM' : '80MM'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{meta.description}</p>
                 <button

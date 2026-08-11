@@ -124,7 +124,7 @@ export interface BankAccount {
   updatedAt: string;
 }
 
-export const INVOICE_TEMPLATE_KEYS = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'thermal-80mm', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact'] as const;
+export const INVOICE_TEMPLATE_KEYS = ['classic-corporate', 'minimalist-modern', 'pharma-green', 'bold-gradient', 'thermal-80mm', 'thermal-58mm', 'elegant-letterhead', 'a4-wholesale', 'half-page-compact', 'wholesale-gst-slab', 'wholesale-slate-table', 'wholesale-ledger-classic', 'wholesale-teal-banner'] as const;
 export type InvoiceTemplateKey = (typeof INVOICE_TEMPLATE_KEYS)[number];
 
 export const LABEL_PAPER_SIZE_KEYS = ['a4', 'thermal-40mm', 'thermal-50mm', 'thermal-58mm', 'thermal-80mm', 'custom'] as const;
@@ -134,6 +134,7 @@ export interface Business {
   _id: string;
   businessName: string;
   gstin?: string;
+  gstRegistrationExpiry?: string;
   drugLicenseNo?: string;
   drugLicenseExpiry?: string;
   address?: Address;
@@ -148,6 +149,7 @@ export interface Business {
   labelCustomWidthMm?: number;
   labelCustomHeightMm?: number;
   enabledModules: OptionalModule[];
+  idleTimeoutMinutes?: number;
   isFranchise: boolean;
   isActive: boolean;
   createdAt: string;
@@ -339,6 +341,7 @@ export interface Batch {
   purchasePrice: number;
   sellingPrice: number;
   quantity: number;
+  supplierId?: Ref<{ name: string; supplierId?: string }>;
   rackLocation?: string;
   isTemperatureExcursion: boolean;
   isActive: boolean;
@@ -346,17 +349,93 @@ export interface Batch {
   updatedAt: string;
 }
 
+// Mirrors backend StockAdjustmentType exactly (medical/backend/src/modules/medicine/stockAdjustment.model.ts) —
+// this is the full set of ledger movement types. Only a subset (MANUAL_STOCK_ADJUSTMENT_TYPES below)
+// is ever chosen by a user; the rest are written automatically by sales/purchases/transfers.
 export const StockAdjustmentType = {
+  OPENING_STOCK: 'opening_stock',
   DAMAGE: 'damage',
   BREAKAGE: 'breakage',
-  WRITE_OFF: 'write_off',
+  EXPIRY_WRITE_OFF: 'expiry_write_off',
   THEFT: 'theft',
   RECOUNT: 'recount',
+  SALE_DEDUCTION: 'sale_deduction',
+  SALE_RETURN: 'sale_return',
+  PURCHASE_RECEIPT: 'purchase_receipt',
+  PURCHASE_RETURN: 'purchase_return',
+  EXPIRED_SALE_OVERRIDE: 'expired_sale_override',
+  STOCK_TRANSFER_OUT: 'stock_transfer_out',
+  STOCK_TRANSFER_IN: 'stock_transfer_in',
 } as const;
 export type StockAdjustmentType = (typeof StockAdjustmentType)[keyof typeof StockAdjustmentType];
 
+// The only types a user picks manually from the "Adjust Stock" modal — every other
+// type is written automatically by the sale/purchase/transfer flows themselves.
+export const MANUAL_STOCK_ADJUSTMENT_TYPES: StockAdjustmentType[] = [
+  StockAdjustmentType.DAMAGE,
+  StockAdjustmentType.BREAKAGE,
+  StockAdjustmentType.EXPIRY_WRITE_OFF,
+  StockAdjustmentType.THEFT,
+  StockAdjustmentType.RECOUNT,
+];
+
+export interface StockLedgerEntry {
+  _id: string;
+  date: string;
+  type: StockAdjustmentType;
+  direction: 'IN' | 'OUT';
+  medicine: { _id: string; name: string; genericName?: string; unit: string };
+  batch: { _id: string; batchNo: string };
+  branch: { _id: string; name: string };
+  supplier?: { _id: string; name: string; supplierId?: string };
+  quantity: number;
+  // Optional: ledger rows written before balance/cost tracking was added
+  // (medical/backend stockAdjustment.model.ts) don't have these set.
+  balanceBefore?: number;
+  balanceAfter?: number;
+  unitCost?: number;
+  totalCost?: number;
+  reason: string;
+  referenceModel?: string;
+  referenceId?: string;
+  performedBy?: { _id: string; name: string };
+}
+
+// GET /medicines/:id/suppliers — who has supplied this medicine, and at what price.
+export interface MedicineSupplierRow {
+  supplierId: string;
+  supplierName: string;
+  supplierCode?: string;
+  totalQuantity: number;
+  totalAmount: number;
+  purchaseCount: number;
+  lastPrice: number;
+  lastPurchaseDate: string;
+  lowestPrice: number;
+  highestPrice: number;
+}
+
+// GET /suppliers/:id/medicines — the reverse pivot: what this supplier has supplied, and at what price.
+export interface SupplierMedicineRow {
+  medicineId: string;
+  medicineName: string;
+  unit: string;
+  totalQuantity: number;
+  totalAmount: number;
+  purchaseCount: number;
+  lastPrice: number;
+  lastPurchaseDate: string;
+  lowestPrice: number;
+  highestPrice: number;
+}
+
 export interface ExpiringBatch extends Omit<Batch, 'medicineId' | 'branchId'> {
   medicineId: { _id: string; name: string; genericName?: string; expiryAlertDays: number };
+  branchId: { _id: string; name: string };
+}
+
+export interface ExcursionBatch extends Omit<Batch, 'medicineId' | 'branchId'> {
+  medicineId: { _id: string; name: string };
   branchId: { _id: string; name: string };
 }
 
@@ -451,6 +530,9 @@ export interface Customer {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  // FR-9.1: only present on the single-customer detail fetch (GET /customers/:id) —
+  // computed from totalSpent/totalOrders against the tier ladder, never stored.
+  loyaltyTier?: 'bronze' | 'silver' | 'gold' | 'platinum';
 }
 
 export interface PaymentAllocation {
@@ -563,11 +645,11 @@ export interface Invoice {
   businessId: string;
   branchId: string;
   invNo?: string;
-  // Populated with { name, phone, customerId } by both findMany and findById
-  // on the backend (invoice.repo.ts) — never just a bare ObjectId string in
-  // practice, but typed as a Ref since that's the codebase-wide convention
-  // for fields the API sometimes returns unpopulated.
-  customerId?: Ref<{ name: string; phone: string; customerId?: string }>;
+  // Populated with { name, phone, email, customerId } by both findMany and
+  // findById on the backend (invoice.repo.ts) — never just a bare ObjectId
+  // string in practice, but typed as a Ref since that's the codebase-wide
+  // convention for fields the API sometimes returns unpopulated.
+  customerId?: Ref<{ name: string; phone: string; email?: string; customerId?: string }>;
   items: InvoiceItem[];
   draftItems?: DraftInvoiceItem[]; // only populated while status === 'draft'
   estimatedTotal?: number;
@@ -834,6 +916,7 @@ export interface PayrollRun {
   allowances: number;
   deductions: number;
   leaveDeduction: number;
+  commissionEarned: number;
   grossPay: number;
   netPay: number;
   generatedAt: string;
@@ -894,7 +977,7 @@ export interface OnlineOrder {
   items: OnlineOrderItem[];
   prescriptionFileUrl?: string;
   deliveryAddress?: string;
-  deliveryPartnerId?: string;
+  deliveryPartnerId?: string | { _id: string; name: string; phone: string };
   source: OnlineOrderSource;
   capturedBy?: string;
   status: OnlineOrderStatus;
@@ -954,16 +1037,19 @@ export interface SupportTicket {
 export interface SystemConfig {
   businessId: string;
   gstRateOptions: number[];
+  enabledScheduleTypes: ScheduleType[];
   defaultLowStockThreshold: number;
   defaultExpiryAlertDays: number;
-  notificationTemplates: {
-    lowStock?: string;
-    expiry?: string;
-    paymentReminder?: string;
-    birthdayGreeting?: string;
-  };
+  notificationTemplates: NotificationTemplates;
   backupRetentionDays: number;
   updatedAt: string;
+}
+
+export interface NotificationTemplates {
+  lowStock?: string;
+  expiry?: string;
+  paymentReminder?: string;
+  birthdayGreeting?: string;
 }
 
 export interface Doctor {
@@ -985,7 +1071,7 @@ export interface Prescription {
   customerId: string | { _id: string; name: string; phone: string };
   doctorId?: string | { _id: string; name: string; specialty?: string };
   fileUrl: string;
-  linkedInvoiceId?: string;
+  linkedInvoiceId?: string | { _id: string; invNo: string; grandTotal: number };
   refillDueDate?: string;
   notes?: string;
   createdAt: string;
@@ -1004,21 +1090,85 @@ export interface InteractionFlag {
   reasons: string[];
 }
 
+// Mirrors backend SupplierType/SupplierStatus (medical/backend/.../supplier.model.ts) exactly.
+export const SupplierType = {
+  MANUFACTURER: 'manufacturer',
+  WHOLESALER: 'wholesaler',
+  DISTRIBUTOR: 'distributor',
+  STOCKIST: 'stockist',
+  IMPORTER: 'importer',
+} as const;
+export type SupplierType = (typeof SupplierType)[keyof typeof SupplierType];
+
+export const SUPPLIER_TYPE_LABELS: Record<SupplierType, string> = {
+  [SupplierType.MANUFACTURER]: 'Manufacturer',
+  [SupplierType.WHOLESALER]: 'Wholesaler',
+  [SupplierType.DISTRIBUTOR]: 'Distributor',
+  [SupplierType.STOCKIST]: 'Stockist',
+  [SupplierType.IMPORTER]: 'Importer',
+};
+
+export const SupplierStatus = {
+  ACTIVE: 'active',
+  INACTIVE: 'inactive',
+  BLACKLISTED: 'blacklisted',
+  PENDING_VERIFICATION: 'pending_verification',
+} as const;
+export type SupplierStatus = (typeof SupplierStatus)[keyof typeof SupplierStatus];
+
+export const SUPPLIER_STATUS_LABELS: Record<SupplierStatus, string> = {
+  [SupplierStatus.ACTIVE]: 'Active',
+  [SupplierStatus.INACTIVE]: 'Inactive',
+  [SupplierStatus.BLACKLISTED]: 'Blacklisted',
+  [SupplierStatus.PENDING_VERIFICATION]: 'Pending Verification',
+};
+
+export interface SupplierContactPerson {
+  name: string;
+  designation?: string;
+  phone?: string;
+  email?: string;
+}
+
 export interface Supplier {
   _id: string;
   businessId: string;
   supplierId?: string;
   name: string;
+  brandName?: string;
+  supplierType?: SupplierType;
   phone?: string;
+  alternateNumber?: string;
   email?: string;
+  website?: string;
   gstin?: string;
+  panNumber?: string;
   address?: { addressLine?: string; city?: string; state?: string; pinCode?: string };
+  contactPersons?: SupplierContactPerson[];
   paymentTermsDays: number;
   ratingScore: number;
   payableBalance: number;
+  status: SupplierStatus;
+  notes?: string;
+  tags?: string[];
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  // Only present on the single-supplier detail fetch (GET /suppliers/:id) —
+  // computed from the goods-received audit trail, not stored on the document.
+  stats?: { totalPurchaseAmount: number; totalOrders: number };
+}
+
+export interface SupplierPayment {
+  _id: string;
+  businessId: string;
+  supplierId: string;
+  amount: number;
+  method: string;
+  reference?: string;
+  note?: string;
+  createdBy?: { _id: string; name: string };
+  createdAt: string;
 }
 
 export const PurchaseOrderStatus = {
@@ -1078,6 +1228,39 @@ export interface StockEntry {
   createdAt: string;
 }
 
+export interface BillLineCandidate {
+  _id: string;
+  name: string;
+  genericName?: string;
+  unit: string;
+}
+
+export interface ExtractedBillLine {
+  productName: string;
+  batchNo: string | null;
+  expiryDate: string | null;
+  hsn: string | null;
+  packSize: string | null;
+  quantity: number | null;
+  freeQuantity: number | null;
+  mrp: number | null;
+  rate: number | null;
+  discountPercent: number | null;
+  purchasePrice: number | null;
+  sgstPercent: number | null;
+  cgstPercent: number | null;
+  gstPercent: number | null;
+  amount: number | null;
+  candidates: BillLineCandidate[];
+}
+
+export interface ExtractedBill {
+  supplierNameGuess: string | null;
+  invoiceNumberGuess: string | null;
+  invoiceDateGuess: string | null;
+  lines: ExtractedBillLine[];
+}
+
 export interface LedgerEntry {
   type: 'invoice' | 'payment';
   date: string;
@@ -1128,6 +1311,21 @@ export const SyncOwner = {
 export type SyncOwner = (typeof SyncOwner)[keyof typeof SyncOwner];
 
 export type CdmEntityType = 'item' | 'stockLevel' | 'customer' | 'invoice' | 'payment' | 'supplier' | 'purchaseOrder';
+
+// FR-21.5: what a connector type can actually do — read/write direction,
+// which CDM entities it moves, and how often (real-time push vs. polling vs.
+// one-off batch import).
+export interface ConnectorCapabilities {
+  supportedEntities: CdmEntityType[];
+  readWrite: 'read-only' | 'read-write';
+  cadence: 'real-time' | 'polling' | 'batch';
+}
+
+export interface ConnectorCapabilityEntry {
+  connectorType: SyncConnectorType;
+  implemented: boolean;
+  capabilities: ConnectorCapabilities | null;
+}
 
 export interface SyncConnection {
   _id: string;

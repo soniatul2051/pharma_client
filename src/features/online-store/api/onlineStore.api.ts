@@ -21,6 +21,9 @@ export const reorderFromInvoice = (invoiceId: string) => unwrap<OnlineOrder>(api
 export const updateOrderStatus = (id: string, status: OnlineOrderStatus) =>
   unwrap<OnlineOrder>(apiClient.patch(`/online-store/orders/${id}/status`, { status }));
 
+export const assignDeliveryPartner = (id: string, deliveryPartnerId: string) =>
+  unwrap<OnlineOrder>(apiClient.patch(`/online-store/orders/${id}/delivery-partner`, { deliveryPartnerId }));
+
 export const fulfillOrder = (id: string, paymentSplits: { mode: PaymentMode; amount: number }[]) =>
   unwrap<OnlineOrder>(apiClient.post(`/online-store/orders/${id}/fulfill`, { paymentSplits }));
 

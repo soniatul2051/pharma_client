@@ -109,3 +109,36 @@ export interface BulkImportResult {
 
 export const bulkImportCustomers = (rows: BulkImportRow[]) =>
   unwrap<BulkImportResult>(apiClient.post('/customers/bulk-import', { rows }));
+
+// FR-9.2: standalone medicine-category segmentation — distinct from the
+// ad-hoc spend/order/tag filter used inline when composing a campaign
+// (CampaignFormDrawer's segmentFilter).
+export const getPurchasedCategories = () => unwrap<string[]>(apiClient.get('/customers/segments/medicine-categories'));
+
+export interface MedicineCategorySegmentRow {
+  customerId: string;
+  name: string;
+  phone: string;
+  email?: string;
+  loyaltyPoints: number;
+  purchaseCount: number;
+  totalQuantity: number;
+  totalSpentOnCategory: number;
+  lastPurchaseDate: string;
+}
+
+export const getMedicineCategorySegment = (category: string) =>
+  unwrap<MedicineCategorySegmentRow[]>(apiClient.get('/customers/segments/by-medicine-category', { params: { category } }));
+
+// FR-9.1: tiered loyalty program — thresholds/earn-rate + how many active
+// customers currently sit in each tier.
+export interface LoyaltyTierInfo {
+  tier: string;
+  label: string;
+  minSpend: number;
+  minOrders: number;
+  rupeesPerPoint: number;
+  customerCount: number;
+}
+
+export const getLoyaltyTiers = () => unwrap<LoyaltyTierInfo[]>(apiClient.get('/customers/loyalty-tiers'));

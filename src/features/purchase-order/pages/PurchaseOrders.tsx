@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, ClipboardList, RotateCcw } from 'lucide-react';
+import { Plus, ClipboardList, RotateCcw, ScanLine } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -13,6 +13,7 @@ import type { PurchaseOrder } from '@/shared/types';
 import * as purchaseOrderApi from '../api/purchaseOrder.api';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderFormDrawer';
 import { PODetailDrawer } from './PODetailDrawer';
+import { BillImportModal } from '../components/BillImportModal';
 
 type Tab = 'all' | 'returns';
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -22,6 +23,7 @@ export const PurchaseOrders: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
+  const [showBillImport, setShowBillImport] = useState(false);
   const [detail, setDetail] = useState<PurchaseOrder | null>(null);
 
   const { data, isLoading, refetch } = useQuery({
@@ -58,7 +60,12 @@ export const PurchaseOrders: React.FC = () => {
       <PageHeader
         title="Purchase Orders"
         subtitle="Procurement, goods-received stock-in, and purchase returns"
-        actions={<Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" icon={ScanLine} onClick={() => setShowBillImport(true)}>Import from Bill</Button>
+            <Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>
+          </div>
+        }
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
@@ -126,6 +133,7 @@ export const PurchaseOrders: React.FC = () => {
       )}
 
       {showForm && <PurchaseOrderFormDrawer onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); refetch(); }} />}
+      {showBillImport && <BillImportModal onClose={() => setShowBillImport(false)} onImported={refetch} />}
       {detail && <PODetailDrawer po={detail} onClose={() => setDetail(null)} />}
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Search, Trash2, ShoppingCart, CheckCircle2, X, AlertTriangle } from 'lucide-react';
+import { Search, Trash2, ShoppingCart, CheckCircle2, X, AlertTriangle, Users, Landmark } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
@@ -30,6 +31,7 @@ interface CartLine {
 }
 
 export const WholesaleBilling: React.FC = () => {
+  const navigate = useNavigate();
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const queryClient = useQueryClient();
 
@@ -214,7 +216,28 @@ export const WholesaleBilling: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Wholesale Billing" subtitle="Distributor/B2B billing — bulk pricing, credit limit, and salesman commission" />
+      <PageHeader
+        title="Wholesale Billing"
+        subtitle="Distributor/B2B billing — bulk pricing, credit limit, and salesman commission"
+        actions={
+          <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => navigate('/billing')}
+              title="Switch to Customer Billing"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-700"
+            >
+              <Users className="h-3.5 w-3.5" /> Customer
+            </button>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm"
+            >
+              <Landmark className="h-3.5 w-3.5" /> Wholesaler
+            </button>
+          </div>
+        }
+      />
 
       {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
 

@@ -1,7 +1,7 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
-import type { PurchaseOrder, PurchaseOrderStatus, StockEntry, PaginatedResult } from '@/shared/types';
+import type { PurchaseOrder, PurchaseOrderStatus, StockEntry, PaginatedResult, ExtractedBill } from '@/shared/types';
 
-export const listPurchaseOrders = (params: { status?: PurchaseOrderStatus; branchId?: string; page?: number; limit?: number }) =>
+export const listPurchaseOrders = (params: { status?: PurchaseOrderStatus; branchId?: string; supplierId?: string; page?: number; limit?: number }) =>
   unwrap<PaginatedResult<PurchaseOrder>>(apiClient.get('/purchase-orders', { params }));
 
 export const getPurchaseOrder = (id: string) => unwrap<PurchaseOrder>(apiClient.get(`/purchase-orders/${id}`));
@@ -45,3 +45,33 @@ export const purchaseReturn = (payload: PurchaseReturnInput) =>
 
 export const listPurchaseReturns = (params: { supplierId?: string; branchId?: string } = {}) =>
   unwrap<StockEntry[]>(apiClient.get('/purchase-orders/returns', { params }));
+
+// FR-6.3: read a photographed/scanned supplier bill and extract line items —
+// see medical/backend billExtraction.service.ts. Every extracted row is
+// reviewed/edited in the UI before confirmBillImport writes anything.
+export const extractBill = (file: File) => {
+  const form = new FormData();
+  form.append('file', file);
+  // Vision extraction (and PDF-to-image conversion) routinely takes longer
+  // than the shared client's 15s default — override per-request rather than
+  // raise the global timeout, which would just mask slow/broken calls elsewhere.
+  return unwrap<ExtractedBill>(apiClient.post('/purchase-orders/bill-import/extract', form, { timeout: 60000 }));
+};
+
+export interface ConfirmBillImportItem {
+  medicineId: string;
+  batchNo: string;
+  expiryDate: string;
+  quantity: number;
+  purchasePrice: number;
+  sellingPrice: number;
+}
+
+export interface ConfirmBillImportResult {
+  created: number;
+  failed: number;
+  errors: { row: number; message: string }[];
+}
+
+export const confirmBillImport = (payload: { supplierId: string; branchId: string; items: ConfirmBillImportItem[] }) =>
+  unwrap<ConfirmBillImportResult>(apiClient.post('/purchase-orders/bill-import/confirm', payload));

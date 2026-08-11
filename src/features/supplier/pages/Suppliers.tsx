@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Truck, Wallet } from 'lucide-react';
+import { Plus, Truck, Wallet, Upload } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
-import { Badge } from '@/shared/ui/Badge';
+import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
-import type { Supplier } from '@/shared/types';
+import { SupplierStatus, SUPPLIER_STATUS_LABELS, type Supplier } from '@/shared/types';
 import * as supplierApi from '../api/supplier.api';
 import { SupplierFormDrawer } from './SupplierFormDrawer';
+import { SupplierDetailDrawer } from './SupplierDetailDrawer';
+import { SupplierBulkImportModal } from '../components/SupplierBulkImportModal';
 
 type Tab = 'all' | 'payables';
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -17,12 +19,15 @@ const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractio
 export const Suppliers: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<SupplierStatus | ''>('');
   const [page, setPage] = useState(1);
   const [formSupplier, setFormSupplier] = useState<Supplier | null | undefined>(undefined);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['suppliers', search, page],
-    queryFn: () => supplierApi.listSuppliers({ search: search || undefined, page, limit: 20 }),
+    queryKey: ['suppliers', search, statusFilter, page],
+    queryFn: () => supplierApi.listSuppliers({ search: search || undefined, status: statusFilter || undefined, page, limit: 20 }),
     enabled: tab === 'all',
   });
 
@@ -51,7 +56,7 @@ export const Suppliers: React.FC = () => {
       header: 'Payable',
       render: (s) => (s.payableBalance > 0 ? <Badge tone="amber">{currency(s.payableBalance)}</Badge> : '—'),
     },
-    { key: 'status', header: 'Status', render: (s) => <Badge tone={s.isActive ? 'emerald' : 'slate'}>{s.isActive ? 'Active' : 'Inactive'}</Badge> },
+    { key: 'status', header: 'Status', render: (s) => <StatusBadge status={s.status} /> },
     {
       key: 'actions',
       header: '',
@@ -67,8 +72,13 @@ export const Suppliers: React.FC = () => {
     <div className="space-y-5">
       <PageHeader
         title="Suppliers"
-        subtitle="Supplier master and payables tracking"
-        actions={<Button icon={Plus} onClick={() => setFormSupplier(null)}>Add Supplier</Button>}
+        subtitle="Supplier master, purchase history, payments, and payables tracking"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Bulk Import</Button>
+            <Button icon={Plus} onClick={() => setFormSupplier(null)}>Add Supplier</Button>
+          </div>
+        }
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
@@ -88,7 +98,26 @@ export const Suppliers: React.FC = () => {
 
       {tab === 'all' && (
         <>
-          <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name or GSTIN…" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, brand, or GSTIN…" className="max-w-xs" />
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                onClick={() => { setStatusFilter(''); setPage(1); }}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${statusFilter === '' ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-500 bg-white'}`}
+              >
+                All
+              </button>
+              {Object.values(SupplierStatus).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => { setStatusFilter(s); setPage(1); }}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${statusFilter === s ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-500 bg-white'}`}
+                >
+                  {SUPPLIER_STATUS_LABELS[s]}
+                </button>
+              ))}
+            </div>
+          </div>
           <DataTable
             columns={columns}
             data={data?.docs ?? []}
@@ -96,6 +125,7 @@ export const Suppliers: React.FC = () => {
             loading={isLoading}
             emptyTitle="No suppliers yet"
             emptyMessage="Add your first supplier to start creating purchase orders."
+            onRowClick={(s) => setDetailId(s._id)}
           />
           {data && <Pagination currentPage={data.currentPage} totalPages={data.totalPages} total={data.total} pageLimit={data.pageLimit} onPageChange={setPage} />}
         </>
@@ -119,7 +149,7 @@ export const Suppliers: React.FC = () => {
                   <tr><td colSpan={3} className="px-4 py-10 text-center text-xs text-slate-400">No outstanding payables.</td></tr>
                 ) : (
                   payables.map((s) => (
-                    <tr key={s._id} className="hover:bg-slate-50/60">
+                    <tr key={s._id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => setDetailId(s._id)}>
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-800">{s.name}</div>
                         <div className="text-[11px] text-slate-400">{s.supplierId}</div>
@@ -137,6 +167,12 @@ export const Suppliers: React.FC = () => {
 
       {formSupplier !== undefined && (
         <SupplierFormDrawer supplier={formSupplier} onClose={() => setFormSupplier(undefined)} onSaved={() => { setFormSupplier(undefined); refetch(); }} />
+      )}
+
+      {detailId && <SupplierDetailDrawer supplierId={detailId} onClose={() => setDetailId(null)} />}
+
+      {importOpen && (
+        <SupplierBulkImportModal onClose={() => setImportOpen(false)} onImported={refetch} />
       )}
     </div>
   );

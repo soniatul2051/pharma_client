@@ -20,10 +20,22 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
   const [role, setRole] = useState<Role>(user?.role ?? Role.PHARMACIST);
   const [branchIds, setBranchIds] = useState<string[]>(user?.branchIds ?? []);
   const [isActive, setIsActive] = useState(user?.isActive ?? true);
+  const [joiningDate, setJoiningDate] = useState(user?.joiningDate ? user.joiningDate.slice(0, 10) : '');
+  const [basic, setBasic] = useState(String(user?.salaryStructure?.basic ?? ''));
+  const [hra, setHra] = useState(String(user?.salaryStructure?.hra ?? ''));
+  const [allowances, setAllowances] = useState(String(user?.salaryStructure?.allowances ?? ''));
+  const [deductions, setDeductions] = useState(String(user?.salaryStructure?.deductions ?? ''));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
   const toggleBranch = (id: string) => setBranchIds((prev) => (prev.includes(id) ? prev.filter((b) => b !== id) : [...prev, id]));
+
+  const salaryStructure = {
+    basic: Number(basic) || 0,
+    hra: Number(hra) || 0,
+    allowances: Number(allowances) || 0,
+    deductions: Number(deductions) || 0,
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,10 +43,27 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
     setSaving(true);
     try {
       if (user) {
-        await userApi.updateUser(user._id, { name, email, role, branchIds, isActive });
+        await userApi.updateUser(user._id, {
+          name,
+          email,
+          role,
+          branchIds,
+          isActive,
+          joiningDate: joiningDate || undefined,
+          salaryStructure,
+        });
         toast.success('User updated');
       } else {
-        await userApi.createUser({ name, email, phone: phone || undefined, password, role, branchIds });
+        await userApi.createUser({
+          name,
+          email,
+          phone: phone || undefined,
+          password,
+          role,
+          branchIds,
+          joiningDate: joiningDate || undefined,
+          salaryStructure,
+        });
         toast.success('User created');
       }
       onSaved();
@@ -84,6 +113,18 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
             ))}
           </div>
         </FormField>
+        <FormField label="Joining Date">
+          <Input type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} />
+        </FormField>
+        <div>
+          <p className="mb-2 text-xs font-semibold text-slate-700">Salary Structure</p>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Basic"><Input type="number" min={0} value={basic} onChange={(e) => setBasic(e.target.value)} /></FormField>
+            <FormField label="HRA"><Input type="number" min={0} value={hra} onChange={(e) => setHra(e.target.value)} /></FormField>
+            <FormField label="Allowances"><Input type="number" min={0} value={allowances} onChange={(e) => setAllowances(e.target.value)} /></FormField>
+            <FormField label="Deductions"><Input type="number" min={0} value={deductions} onChange={(e) => setDeductions(e.target.value)} /></FormField>
+          </div>
+        </div>
         {user && (
           <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
             <input
