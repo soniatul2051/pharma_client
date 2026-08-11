@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   User, Package, CreditCard, Landmark, Phone, Mail, Globe, MapPin,
-  Star, Wallet, TrendingUp, ShoppingCart, Pencil, Pill,
+  Star, Wallet, TrendingUp, ShoppingCart, Pencil, Pill, KeyRound,
 } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
@@ -19,10 +19,11 @@ import * as purchaseOrderApi from '../../purchase-order/api/purchaseOrder.api';
 import { PODetailDrawer } from '../../purchase-order/pages/PODetailDrawer';
 import { SupplierFormDrawer } from './SupplierFormDrawer';
 import { SupplierMedicinesTab } from './SupplierMedicinesTab';
+import { SupplierPortalTab } from './SupplierPortalTab';
 
 const currency = (n: number) => `₹${(n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-type Tab = 'overview' | 'medicines' | 'orders' | 'payments' | 'bank';
+type Tab = 'overview' | 'medicines' | 'orders' | 'payments' | 'bank' | 'portal';
 
 function StatCard({ icon, label, value, tone = 'indigo' }: { icon: React.ReactNode; label: string; value: string; tone?: 'indigo' | 'emerald' | 'amber' | 'rose' }) {
   const toneCls: Record<string, string> = {
@@ -139,6 +140,7 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
               ['orders', 'Purchase Orders', Package],
               ['payments', 'Payments', CreditCard],
               ['bank', 'Bank', Landmark],
+              ['portal', 'Portal', KeyRound],
             ] as const).map(([key, label, Icon]) => (
               <button
                 key={key}
@@ -274,6 +276,8 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
               subtitle="Accounts used to pay this supplier"
             />
           )}
+
+          {tab === 'portal' && <SupplierPortalTab supplierId={supplier._id} />}
         </div>
       </Drawer>
 

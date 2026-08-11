@@ -75,3 +75,23 @@ export interface ConfirmBillImportResult {
 
 export const confirmBillImport = (payload: { supplierId: string; branchId: string; items: ConfirmBillImportItem[] }) =>
   unwrap<ConfirmBillImportResult>(apiClient.post('/purchase-orders/bill-import/confirm', payload));
+
+// FR-2.11: auto-drafts POs for anything at/below its reorder threshold — never
+// auto-sends, an Admin still has to approve each draft (approvePurchaseOrder below).
+export interface AutoReorderResult {
+  draftsCreated: number;
+  itemsIncluded: number;
+  skippedNoSupplierHistory: { medicineId: string; medicineName: string }[];
+}
+
+export const autoGeneratePOs = (branchId?: string) =>
+  unwrap<AutoReorderResult>(apiClient.post('/purchase-orders/auto-generate', {}, { params: branchId ? { branchId } : {} }));
+
+export const approvePurchaseOrder = (id: string) =>
+  unwrap<PurchaseOrder>(apiClient.patch(`/purchase-orders/${id}/approve`, {}));
+
+// FR-3.4: printable delivery challan PDF for a purchase return shipped back to a supplier.
+export const getReturnDispatchNote = async (stockEntryId: string) => {
+  const res = await apiClient.get(`/purchase-orders/returns/${stockEntryId}/dispatch-note`, { responseType: 'blob' });
+  return res.data as Blob;
+};

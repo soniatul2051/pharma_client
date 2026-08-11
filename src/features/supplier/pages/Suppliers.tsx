@@ -1,19 +1,28 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Truck, Wallet, Upload } from 'lucide-react';
+import { Plus, Truck, Wallet, Upload, Gauge } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { EmptyState } from '@/shared/ui/EmptyState';
 import { SupplierStatus, SUPPLIER_STATUS_LABELS, type Supplier } from '@/shared/types';
 import * as supplierApi from '../api/supplier.api';
+import type { VendorPerformanceRow } from '../api/supplier.api';
 import { SupplierFormDrawer } from './SupplierFormDrawer';
 import { SupplierDetailDrawer } from './SupplierDetailDrawer';
 import { SupplierBulkImportModal } from '../components/SupplierBulkImportModal';
 
-type Tab = 'all' | 'payables';
+type Tab = 'all' | 'payables' | 'performance';
+
+const scoreTone = (score: number | null): 'emerald' | 'amber' | 'rose' | 'slate' => {
+  if (score === null) return 'slate';
+  if (score >= 80) return 'emerald';
+  if (score >= 50) return 'amber';
+  return 'rose';
+};
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 export const Suppliers: React.FC = () => {
@@ -35,6 +44,12 @@ export const Suppliers: React.FC = () => {
     queryKey: ['supplier-payables'],
     queryFn: () => supplierApi.listPayables(),
     enabled: tab === 'payables',
+  });
+
+  const { data: performance, isLoading: performanceLoading } = useQuery({
+    queryKey: ['supplier-performance'],
+    queryFn: () => supplierApi.getVendorPerformance(),
+    enabled: tab === 'performance',
   });
 
   const columns: Column<Supplier>[] = [
@@ -82,7 +97,7 @@ export const Suppliers: React.FC = () => {
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
-        {([['all', 'All Suppliers', Truck], ['payables', 'Payables', Wallet]] as const).map(([key, label, Icon]) => (
+        {([['all', 'All Suppliers', Truck], ['payables', 'Payables', Wallet], ['performance', 'Performance', Gauge]] as const).map(([key, label, Icon]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -161,6 +176,66 @@ export const Suppliers: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'performance' && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500 max-w-2xl">
+            FR-6.6: computed from the actual purchasing audit trail — on-time delivery compares each PO's expected
+            date to when goods were actually received; price consistency is a 0-100 score derived from how much a
+            supplier's price for the same medicine has varied across purchases; return rate is purchase returns ÷
+            total purchase orders.
+          </p>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    {['Supplier', 'Total POs', 'On-Time Delivery', 'Price Consistency', 'Return Rate'].map((h) => (
+                      <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {performanceLoading ? (
+                    <tr><td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
+                  ) : !performance || performance.length === 0 ? (
+                    <tr><td colSpan={5} className="px-4 py-10"><EmptyState title="No suppliers yet" message="Performance metrics appear once purchase orders and goods receipts exist." /></td></tr>
+                  ) : (
+                    performance.map((p: VendorPerformanceRow) => (
+                      <tr key={p.supplierId} className="hover:bg-slate-50/60">
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-800">{p.name}</div>
+                          <div className="text-[11px] text-slate-400">{p.supplierCode}</div>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{p.totalPOs}</td>
+                        <td className="px-4 py-3">
+                          {p.onTimeDeliveryPct === null ? (
+                            <span className="text-slate-400">No data</span>
+                          ) : (
+                            <Badge tone={scoreTone(p.onTimeDeliveryPct)}>{p.onTimeDeliveryPct}% ({p.deliveriesTracked} tracked)</Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          {p.priceConsistencyScore === null ? (
+                            <span className="text-slate-400">No data</span>
+                          ) : (
+                            <Badge tone={scoreTone(p.priceConsistencyScore)}>{p.priceConsistencyScore} / 100 ({p.medicinesTracked} SKUs)</Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={p.returnRatePct === 0 ? 'emerald' : p.returnRatePct < 10 ? 'amber' : 'rose'}>
+                            {p.returnRatePct}% ({p.purchaseReturnCount})
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

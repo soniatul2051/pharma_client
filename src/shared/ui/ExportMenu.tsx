@@ -78,4 +78,14 @@ export function downloadBlob(blob: Blob, filename: string) {
   window.URL.revokeObjectURL(url);
 }
 
+/** Opens a blob (e.g. a generated PDF) in a new tab for viewing/printing,
+ *  instead of forcing a download — used for dispatch notes/challans (FR-3.4)
+ *  where the point is to look at it or hit print, not save it to disk. */
+export function openBlobInNewTab(blob: Blob) {
+  const url = window.URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  // Revoke on a delay — revoking immediately can race the new tab's load.
+  setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+}
+
 export default ExportMenu;

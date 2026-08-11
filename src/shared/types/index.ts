@@ -1204,6 +1204,59 @@ export interface PurchaseOrder {
   updatedAt: string;
 }
 
+// FR-6.2: RFQ workflow — request-for-quotation against multiple suppliers,
+// compare responses side-by-side, convert the winner straight to a PO.
+export const RfqStatus = {
+  DRAFT: 'draft',
+  SENT: 'sent',
+  CLOSED: 'closed',
+  CONVERTED: 'converted',
+} as const;
+export type RfqStatus = (typeof RfqStatus)[keyof typeof RfqStatus];
+
+export const RFQ_STATUS_LABELS: Record<RfqStatus, string> = {
+  [RfqStatus.DRAFT]: 'Draft',
+  [RfqStatus.SENT]: 'Sent',
+  [RfqStatus.CLOSED]: 'Closed',
+  [RfqStatus.CONVERTED]: 'Converted',
+};
+
+export interface RfqItem {
+  medicineId: Ref<{ name: string; unit: string }>;
+  quantity: number;
+}
+
+export interface RfqResponseItem {
+  medicineId: Ref<{ name: string; unit: string }>;
+  rate: number;
+  availableQuantity: number;
+}
+
+export interface RfqSupplierResponse {
+  supplierId: Ref<{ name: string; supplierId?: string }>;
+  items: RfqResponseItem[];
+  notes?: string;
+  respondedAt: string;
+}
+
+export interface Rfq {
+  _id: string;
+  businessId: string;
+  branchId: string;
+  rfqNumber?: string;
+  items: RfqItem[];
+  supplierIds: Ref<{ name: string; supplierId?: string }>[];
+  responses: RfqSupplierResponse[];
+  status: RfqStatus;
+  expectedDate?: string;
+  notes?: string;
+  convertedPOId?: string;
+  winningSupplierId?: string | { _id: string; name: string; supplierId?: string };
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const StockEntryType = {
   PURCHASE: 'purchase',
   PURCHASE_RETURN: 'purchase_return',

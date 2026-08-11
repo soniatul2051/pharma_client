@@ -9,6 +9,7 @@ import {
   Snowflake,
   Truck,
   ClipboardList,
+  FileQuestion,
   Stethoscope,
   Wallet,
   BarChart3,
@@ -74,6 +75,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
 
   { name: 'Suppliers', key: 'suppliers', path: '/suppliers', icon: Truck, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'supplier_management' },
   { name: 'Purchase Orders', key: 'purchaseOrders', path: '/purchase-orders', icon: ClipboardList, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
+  { name: 'RFQ / Quote Comparison', key: 'rfq', path: '/rfq', icon: FileQuestion, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
 
   { name: 'Doctors & Prescriptions', key: 'prescriptions', path: '/prescriptions', icon: Stethoscope, roles: BILLING_ROLES, group: 'Patient Care', optionalModule: OptionalModule.PRESCRIPTIONS, resource: 'prescription_management' },
 

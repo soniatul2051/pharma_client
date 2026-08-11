@@ -13,6 +13,60 @@ export const getSupplierMedicines = (id: string) =>
 
 export const listPayables = () => unwrap<Supplier[]>(apiClient.get('/suppliers/payables'));
 
+// FR-6.6: vendor performance — on-time delivery %, price consistency, return rate.
+export interface VendorPerformanceRow {
+  supplierId: string;
+  name: string;
+  supplierCode?: string;
+  ratingScore: number;
+  totalPOs: number;
+  onTimeDeliveryPct: number | null;
+  deliveriesTracked: number;
+  priceConsistencyScore: number | null;
+  medicinesTracked: number;
+  returnRatePct: number;
+  purchaseReturnCount: number;
+}
+
+export const getVendorPerformance = () => unwrap<VendorPerformanceRow[]>(apiClient.get('/suppliers/performance'));
+
+// FR-6.7: staff-side management of a supplier's self-service portal login.
+export interface SupplierPortalUserInfo {
+  _id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  lastLoginAt?: string;
+  createdAt: string;
+}
+
+export const getPortalUser = (supplierId: string) =>
+  unwrap<SupplierPortalUserInfo | null>(apiClient.get(`/suppliers/${supplierId}/portal-user`));
+
+export const createPortalUser = (supplierId: string, payload: { name: string; email: string; password: string }) =>
+  unwrap<SupplierPortalUserInfo>(apiClient.post(`/suppliers/${supplierId}/portal-user`, payload));
+
+export const updatePortalUser = (supplierId: string, payload: { name?: string; email?: string; password?: string; isActive?: boolean }) =>
+  unwrap<SupplierPortalUserInfo>(apiClient.patch(`/suppliers/${supplierId}/portal-user`, payload));
+
+export interface SupplierInvoiceRow {
+  _id: string;
+  purchaseOrderId: string | { _id: string; poNumber?: string };
+  invoiceNumber: string;
+  amount: number;
+  fileUrl?: string;
+  notes?: string;
+  status: 'submitted' | 'acknowledged' | 'disputed';
+  statusNote?: string;
+  createdAt: string;
+}
+
+export const listSupplierInvoices = (supplierId: string) =>
+  unwrap<SupplierInvoiceRow[]>(apiClient.get(`/suppliers/${supplierId}/invoices`));
+
+export const reviewSupplierInvoice = (supplierId: string, invoiceId: string, status: 'acknowledged' | 'disputed', statusNote?: string) =>
+  unwrap<SupplierInvoiceRow>(apiClient.patch(`/suppliers/${supplierId}/invoices/${invoiceId}`, { status, statusNote }));
+
 export interface CreateSupplierInput {
   name: string;
   brandName?: string;

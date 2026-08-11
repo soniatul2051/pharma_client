@@ -7,6 +7,7 @@ import { Billing } from '@/features/billing';
 import { Invoices } from '@/features/invoice';
 import { Suppliers } from '@/features/supplier';
 import { PurchaseOrders } from '@/features/purchase-order';
+import { RFQs } from '@/features/rfq';
 import { StockTransfers } from '@/features/stock-transfer';
 import { Schemes } from '@/features/scheme';
 import { WholesaleBilling } from '@/features/wholesale';
@@ -47,6 +48,7 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   { path: '/invoices', element: <Invoices /> },
   { path: '/suppliers', element: <Suppliers /> },
   { path: '/purchase-orders', element: <PurchaseOrders /> },
+  { path: '/rfq', element: <RFQs /> },
   { path: '/stock-transfers', element: <StockTransfers /> },
   { path: '/schemes', element: <Schemes /> },
   { path: '/wholesale', element: <WholesaleBilling /> },
