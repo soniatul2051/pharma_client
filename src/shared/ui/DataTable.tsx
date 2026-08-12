@@ -5,19 +5,23 @@ import { EmptyState } from './EmptyState';
 export interface Column<T> {
   key: string;
   header: string;
-  render: (row: T, index: number) => React.ReactNode;
+  /** Omit for a plain column — the cell falls back to String(row[key] ?? ''). */
+  render?: (row: T, index: number) => React.ReactNode;
   className?: string;
   headerClassName?: string;
   /** Enables the clickable sort arrow in the header for this column. */
   sortable?: boolean;
   align?: 'left' | 'right' | 'center';
   width?: number | string;
+  /** Drop this column from the stacked mobile cards (noise on a narrow screen). */
+  hideOnMobile?: boolean;
 }
 
 interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
-  rowKey: (row: T) => string;
+  /** A field name, a function, or omitted entirely to key rows by index. */
+  rowKey?: keyof T | ((row: T, index: number) => string);
   loading?: boolean;
   emptyTitle?: string;
   emptyMessage?: string;
@@ -37,6 +41,9 @@ interface DataTableProps<T> {
   /** Give the card a fixed height (e.g. "h-[calc(100vh-220px)]") to make the
    *  header sticky and the body scroll internally instead of the page. */
   className?: string;
+  /** Below `sm`, render each row as a stacked label/value card instead of a
+   *  horizontally-scrolling table. Pass false to keep the table on mobile. */
+  mobileCards?: boolean;
 }
 
 const SKELETON_ROWS = 6;
@@ -64,10 +71,22 @@ export function DataTable<T>({
   onPageChange,
   onPageSizeChange,
   className,
+  mobileCards = true,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  /** Row identity: function, field name, or positional index as a last resort. */
+  const getRowKey = (row: T, index: number): string => {
+    if (typeof rowKey === 'function') return rowKey(row, index);
+    if (rowKey) return String((row as Record<string, unknown>)[rowKey as string] ?? index);
+    return String(index);
+  };
+
+  /** Plain columns don't need a render function — read the key off the row. */
+  const renderCell = (col: Column<T>, row: T, index: number): React.ReactNode =>
+    col.render ? col.render(row, index) : String((row as Record<string, unknown>)[col.key] ?? '');
 
   const sortedData = useMemo(() => {
     if (!sortKey || !data.length) return data;
@@ -86,7 +105,7 @@ export function DataTable<T>({
     else { setSortKey(key); setSortDir('asc'); }
   };
 
-  const rowKeys = sortedData.map(rowKey);
+  const rowKeys = sortedData.map(getRowKey);
   const allSelected = rowKeys.length > 0 && rowKeys.every((k) => selected.has(k));
   const someSelected = rowKeys.some((k) => selected.has(k));
 
@@ -108,6 +127,7 @@ export function DataTable<T>({
   const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
   const showPagination = !!onPageChange;
   const scrollable = !!className;
+  const mobileColumns = columns.filter((c) => !c.hideOnMobile);
 
   const alignClass = (align?: Column<T>['align']) =>
     align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left';
@@ -137,7 +157,72 @@ export function DataTable<T>({
         </div>
       )}
 
-      <div className={scrollable ? 'flex-1 overflow-auto' : 'overflow-x-auto'}>
+      {/* ── Mobile: stacked label/value cards ── */}
+      {mobileCards && (
+        <div className={`sm:hidden ${scrollable ? 'flex-1 overflow-y-auto' : ''}`}>
+          {loading ? (
+            Array.from({ length: SKELETON_ROWS }).map((_, ri) => (
+              <div key={ri} className="px-4 py-3 border-b border-slate-100 space-y-2">
+                {mobileColumns.map((col, ci) => (
+                  <div key={col.key} className="flex justify-between gap-3">
+                    <div className="h-2.5 w-1/3 rounded bg-slate-100 animate-pulse" />
+                    <div
+                      className="h-2.5 rounded bg-slate-100 animate-pulse"
+                      style={{ width: SKEL_WIDTHS[(ri + ci) % SKEL_WIDTHS.length] }}
+                    />
+                  </div>
+                ))}
+              </div>
+            ))
+          ) : sortedData.length === 0 ? (
+            <div className="px-4 py-10">
+              <EmptyState title={emptyTitle} message={emptyMessage} />
+            </div>
+          ) : (
+            sortedData.map((row, ri) => {
+              const key = rowKeys[ri];
+              const isSelected = selected.has(key);
+              return (
+                <div
+                  key={key}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={`px-4 py-3 border-b border-slate-100 ${isSelected ? 'bg-indigo-50/60' : ''} ${
+                    onRowClick ? 'cursor-pointer active:bg-slate-50' : ''
+                  }`}
+                >
+                  {selectable && (
+                    <div className="flex justify-end pb-1" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleRow(key)}
+                        className="h-3.5 w-3.5 accent-indigo-600 cursor-pointer"
+                      />
+                    </div>
+                  )}
+                  {mobileColumns.map((col) => (
+                    <div key={col.key} className="flex justify-between items-start gap-3 py-0.5">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 shrink-0 pt-1">
+                        {col.header}
+                      </span>
+                      <span className="text-xs text-slate-700 text-right flex-1 min-w-0">
+                        {renderCell(col, row, ri)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* ── Desktop table ── */}
+      <div
+        className={`${mobileCards ? 'hidden sm:block' : ''} ${
+          scrollable ? 'flex-1 overflow-auto' : 'overflow-x-auto'
+        }`}
+      >
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
@@ -224,7 +309,7 @@ export function DataTable<T>({
                     )}
                     {columns.map((col) => (
                       <td key={col.key} className={`px-4 py-3 text-slate-700 align-middle ${alignClass(col.align)} ${col.className ?? ''}`}>
-                        {col.render(row, ri)}
+                        {renderCell(col, row, ri)}
                       </td>
                     ))}
                   </tr>

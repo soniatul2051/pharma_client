@@ -5,7 +5,6 @@ import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCir
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
-import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
@@ -39,6 +38,7 @@ export const Customers: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [formCustomer, setFormCustomer] = useState<Customer | null | undefined>(undefined);
   const [detailFor, setDetailFor] = useState<Customer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
@@ -49,8 +49,10 @@ export const Customers: React.FC = () => {
   const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['customers', search, page],
-    queryFn: () => customerApi.listCustomers({ search: search || undefined, page, limit: 20 }),
+    // pageSize is part of the key — changing rows-per-page must refetch, not
+    // re-slice a cached page of a different size.
+    queryKey: ['customers', search, page, pageSize],
+    queryFn: () => customerApi.listCustomers({ search: search || undefined, page, limit: pageSize }),
     enabled: tab === 'all',
   });
 
@@ -304,16 +306,14 @@ export const Customers: React.FC = () => {
             onRowClick={(c) => setDetailFor(c)}
             selectable
             onSelectionChange={setSelected}
+            // Built-in footer: passing onPageSizeChange is what surfaces the
+            // rows-per-page select. It resets to page 1 on change itself.
+            totalItems={data?.total ?? 0}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
           />
-          {data && (
-            <Pagination
-              currentPage={data.currentPage}
-              totalPages={data.totalPages}
-              total={data.total}
-              pageLimit={data.pageLimit}
-              onPageChange={setPage}
-            />
-          )}
         </>
       )}
 

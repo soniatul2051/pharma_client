@@ -4,7 +4,6 @@ import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as Barcod
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
-import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -42,6 +41,7 @@ export const Medicines: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [formMedicine, setFormMedicine] = useState<Medicine | null | undefined>(undefined);
   const [batchesFor, setBatchesFor] = useState<Medicine | null>(null);
   const [barcodeFor, setBarcodeFor] = useState<Medicine | null>(null);
@@ -65,8 +65,10 @@ export const Medicines: React.FC = () => {
   };
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['medicines', search, page],
-    queryFn: () => medicineApi.listMedicines({ search: search || undefined, page, limit: 20 }),
+    // pageSize is part of the key — changing rows-per-page must refetch, not
+    // re-slice a cached page of a different size.
+    queryKey: ['medicines', search, page, pageSize],
+    queryFn: () => medicineApi.listMedicines({ search: search || undefined, page, limit: pageSize }),
     enabled: tab === 'all',
   });
 
@@ -199,16 +201,14 @@ export const Medicines: React.FC = () => {
             emptyTitle="No medicines yet"
             emptyMessage="Add your first medicine to start tracking inventory."
             onRowClick={(m) => setBatchesFor(m)}
+            // Built-in footer: passing onPageSizeChange is what surfaces the
+            // rows-per-page select. It resets to page 1 on change itself.
+            totalItems={data?.total ?? 0}
+            currentPage={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
           />
-          {data && (
-            <Pagination
-              currentPage={data.currentPage}
-              totalPages={data.totalPages}
-              total={data.total}
-              pageLimit={data.pageLimit}
-              onPageChange={setPage}
-            />
-          )}
         </>
       )}
 
