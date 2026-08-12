@@ -2,6 +2,7 @@ import React from 'react';
 import { Auth } from '@/features/auth';
 import { Dashboard } from '@/features/dashboard';
 import { Medicines } from '@/features/medicine';
+import { Inventory } from '@/features/inventory';
 import { Customers } from '@/features/customer';
 import { Billing } from '@/features/billing';
 import { Invoices } from '@/features/invoice';
@@ -42,6 +43,7 @@ export const AUTH_ROUTES: AppRouteDefinition[] = [
 export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   { path: '/', element: <Dashboard /> },
   { path: '/medicines', element: <Medicines /> },
+  { path: '/inventory', element: <Inventory /> },
   { path: '/customers', element: <Customers /> },
   { path: '/billing', element: <Billing /> },
   { path: '/invoices', element: <Invoices /> },

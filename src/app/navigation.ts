@@ -5,6 +5,7 @@ import {
   Receipt,
   Users,
   Pill,
+  Warehouse,
   ArrowLeftRight,
   Snowflake,
   Truck,
@@ -69,6 +70,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Salesmen', key: 'salesmen', path: '/salesmen', icon: UserRoundCog, roles: MANAGEMENT_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
 
   { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory', resource: 'medicine_management' },
+  { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory' },
   { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS, resource: 'stock_transfer_management' },
   { name: 'Assets & Cold-Chain', key: 'assets', path: '/assets', icon: Snowflake, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.ASSETS_COLD_CHAIN, resource: 'asset_management' },
 
