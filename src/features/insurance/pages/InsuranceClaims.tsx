@@ -1,18 +1,26 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText, FileType } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { Select } from '@/shared/ui/Field';
+import { ExportMenu, downloadBlob, type ExportMenuOption } from '@/shared/ui/ExportMenu';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { refLabel } from '@/shared/lib/refs';
 import { toast } from '@/shared/stores/toastStore';
 import { ClaimStatus, type InsuranceClaim } from '@/shared/types';
 import * as insuranceApi from '../api/insurance.api';
+import type { ClaimExportFormat } from '../api/insurance.api';
 import { SubmitClaimDrawer } from './SubmitClaimDrawer';
+
+const EXPORT_FORMATS: ExportMenuOption<ClaimExportFormat>[] = [
+  { format: 'excel', label: 'Excel', icon: FileSpreadsheet },
+  { format: 'csv', label: 'CSV', icon: FileText },
+  { format: 'pdf', label: 'PDF', icon: FileType },
+];
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -26,6 +34,11 @@ export const InsuranceClaims: React.FC = () => {
     queryKey: ['insurance-claims', page],
     queryFn: () => insuranceApi.listClaims({ page, limit: 20 }),
   });
+
+  const handleExport = async (format: ClaimExportFormat) => {
+    const blob = await insuranceApi.exportClaims({}, format);
+    downloadBlob(blob, `insurance-claims.${format === 'excel' ? 'xlsx' : format}`);
+  };
 
   const handleStatusChange = async (id: string, status: ClaimStatus) => {
     setUpdatingId(id);
@@ -69,7 +82,12 @@ export const InsuranceClaims: React.FC = () => {
       <PageHeader
         title="Insurance Claims"
         subtitle="Co-payment calculation and TPA claim status tracking"
-        actions={<Button icon={Plus} onClick={() => setShowForm(true)}>Submit Claim</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
+            <Button icon={Plus} onClick={() => setShowForm(true)}>Submit Claim</Button>
+          </div>
+        }
       />
 
       <DataTable

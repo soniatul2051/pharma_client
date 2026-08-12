@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2 } from 'lucide-react';
+import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2, Smartphone } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
@@ -10,6 +10,7 @@ import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { PAYMENT_MODE_LABELS, type Invoice } from '@/shared/types';
 import * as invoiceApi from '../api/invoice.api';
+import * as notificationApi from '@/features/notifications/api/notification.api';
 import { invoiceToTemplateData } from '../lib/toTemplateData';
 import { printInvoiceTemplate } from '../lib/printInvoice';
 import { CancelInvoiceModal } from '../components/CancelInvoiceModal';
@@ -29,6 +30,7 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const [collecting, setCollecting] = useState(false);
   const [generatingEInvoice, setGeneratingEInvoice] = useState(false);
   const [einvoiceResult, setEinvoiceResult] = useState<{ irn: string; qrCode: string } | null>(null);
+  const [sendingReceipt, setSendingReceipt] = useState<'sms' | 'whatsapp' | 'email' | null>(null);
 
   const business = useSessionStore((s) => s.business);
 
@@ -52,7 +54,31 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
     `Thank you for your business!`,
   ].join('\n');
 
-  const handleShareWhatsApp = () => {
+  // FR-18.2: dispatch the receipt via the configured provider (SMS/WhatsApp/email).
+  // Falls back to a client-side share sheet (deep link/mailto) when no provider
+  // is configured yet, or when the send itself fails, so staff can still send it
+  // manually — see notification.service.ts on the backend for provider status.
+  const handleSendReceipt = async (channel: 'sms' | 'whatsapp' | 'email') => {
+    setSendingReceipt(channel);
+    try {
+      const result = await notificationApi.sendReceipt(invoice._id, channel);
+      if (result.status === 'sent') {
+        toast.success(`Receipt sent via ${channel === 'sms' ? 'SMS' : channel === 'whatsapp' ? 'WhatsApp' : 'email'}.`);
+      } else {
+        toast.error(result.error || 'Provider not configured — opening a manual share option instead.');
+        if (channel === 'whatsapp') openWhatsAppDeepLink();
+        if (channel === 'email') openEmailDeepLink();
+      }
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not send the receipt.'));
+      if (channel === 'whatsapp') openWhatsAppDeepLink();
+      if (channel === 'email') openEmailDeepLink();
+    } finally {
+      setSendingReceipt(null);
+    }
+  };
+
+  const openWhatsAppDeepLink = () => {
     const phone = (customer?.phone ?? '').replace(/\D/g, '');
     const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
     const params = new URLSearchParams({ text: shareMessage });
@@ -60,7 +86,7 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
     window.open(`${base}?${params.toString()}`, '_blank', 'noopener,noreferrer');
   };
 
-  const handleShareEmail = () => {
+  const openEmailDeepLink = () => {
     const subject = `Invoice ${invoice.invNo ?? ''}`;
     window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`;
   };
@@ -141,8 +167,9 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
                 Collect Payment
               </Button>
             )}
-            <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp}>WhatsApp</Button>
-            <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
+            <Button variant="secondary" size="sm" icon={Smartphone} loading={sendingReceipt === 'sms'} disabled={!customer?.phone} onClick={() => handleSendReceipt('sms')}>SMS</Button>
+            <Button variant="secondary" size="sm" icon={MessageCircle} loading={sendingReceipt === 'whatsapp'} onClick={() => handleSendReceipt('whatsapp')}>WhatsApp</Button>
+            <Button variant="secondary" size="sm" icon={Mail} loading={sendingReceipt === 'email'} disabled={!customer?.email} onClick={() => handleSendReceipt('email')}>Email</Button>
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
               Print
             </Button>

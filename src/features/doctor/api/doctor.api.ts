@@ -26,6 +26,7 @@ export interface UploadPrescriptionInput {
   doctorId?: string;
   refillDueDate?: string;
   notes?: string;
+  linkedInvoiceId?: string;
   file: File;
 }
 
@@ -35,9 +36,13 @@ export const uploadPrescription = (input: UploadPrescriptionInput) => {
   if (input.doctorId) form.append('doctorId', input.doctorId);
   if (input.refillDueDate) form.append('refillDueDate', input.refillDueDate);
   if (input.notes) form.append('notes', input.notes);
+  if (input.linkedInvoiceId) form.append('linkedInvoiceId', input.linkedInvoiceId);
   form.append('file', input.file);
   return unwrap<Prescription>(apiClient.post('/prescriptions', form));
 };
+
+export const linkPrescriptionInvoice = (prescriptionId: string, invoiceId: string) =>
+  unwrap<Prescription>(apiClient.patch(`/prescriptions/${prescriptionId}/link-invoice`, { invoiceId }));
 
 export const listPrescriptionsForCustomer = (customerId: string) =>
   unwrap<Prescription[]>(apiClient.get(`/prescriptions/customer/${customerId}`));

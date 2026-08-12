@@ -17,17 +17,29 @@ import {
   Package,
   BarChart3,
   UserRoundCog,
+  FileSpreadsheet,
+  FileType,
+  FileCode2,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { FormField, Input, Select } from '@/shared/ui/Field';
 import { Button } from '@/shared/ui/Button';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { ExportMenu, downloadBlob, type ExportMenuOption } from '@/shared/ui/ExportMenu';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '@/shared/types';
 import { firstOfMonth, today, endOfDayISO } from '@/shared/lib/dates';
 import * as reportApi from '../api/report.api';
+import type { PLExportFormat } from '../api/report.api';
 import * as branchApi from '@/features/branch/api/branch.api';
+
+const PL_EXPORT_FORMATS: ExportMenuOption<PLExportFormat>[] = [
+  { format: 'excel', label: 'Excel', icon: FileSpreadsheet },
+  { format: 'csv', label: 'CSV', icon: FileText },
+  { format: 'pdf', label: 'PDF', icon: FileType },
+  { format: 'tally', label: 'Tally XML', icon: FileCode2 },
+];
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
@@ -152,9 +164,18 @@ export const Reports: React.FC = () => {
   const showsDateRange = tab !== 'stock';
   const showsBranchFilter = tab !== 'branches';
 
+  const handleExportPL = async (format: PLExportFormat) => {
+    const blob = await reportApi.exportProfitAndLoss({ branchId: activeBranchId ?? undefined, ...rangeParams }, format);
+    downloadBlob(blob, `profit-and-loss.${format === 'excel' ? 'xlsx' : format === 'tally' ? 'xml' : format}`);
+  };
+
   return (
     <div className="space-y-5">
-      <PageHeader title="Reports" subtitle="Sales, purchases, stock and profitability — filterable by date and branch" />
+      <PageHeader
+        title="Reports"
+        subtitle="Sales, purchases, stock and profitability — filterable by date and branch"
+        actions={tab === 'pl' ? <ExportMenu formats={PL_EXPORT_FORMATS} onExport={handleExportPL} /> : undefined}
+      />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200 flex-wrap">
         {TABS.map(({ key, label, icon: Icon }) => (

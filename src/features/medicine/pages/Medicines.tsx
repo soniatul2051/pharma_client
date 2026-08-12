@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload } from 'lucide-react';
+import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, ScrollText, BellRing } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -16,12 +16,14 @@ import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { usePermission } from '@/shared/lib/usePermission';
 import { SCHEDULE_LABELS, type Medicine, type ScheduleType } from '@/shared/types';
 import * as medicineApi from '../api/medicine.api';
+import * as notificationApi from '@/features/notifications/api/notification.api';
 import { MedicineFormDrawer } from './MedicineFormDrawer';
 import { BatchesDrawer } from './BatchesDrawer';
+import { StockLedgerTab } from './StockLedgerTab';
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { MedicineBulkImportModal } from '../components/MedicineBulkImportModal';
 
-type Tab = 'all' | 'low-stock' | 'expiring';
+type Tab = 'all' | 'low-stock' | 'expiring' | 'ledger';
 
 const scheduleTone = (s: ScheduleType): 'slate' | 'amber' | 'rose' | 'purple' => {
   if (s === 'OTC') return 'slate';
@@ -46,6 +48,21 @@ export const Medicines: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [notifying, setNotifying] = useState<'low-stock' | 'expiring' | null>(null);
+
+  const handleNotify = async (kind: 'low-stock' | 'expiring') => {
+    setNotifying(kind);
+    try {
+      const result = kind === 'low-stock'
+        ? await notificationApi.dispatchLowStockAlerts(activeBranchId ?? undefined)
+        : await notificationApi.dispatchExpiryAlerts(activeBranchId ?? undefined);
+      toast.success(result.alerted > 0 ? `Notified ${result.alerted} team member(s) about ${result.itemCount} item(s).` : 'Nothing to alert on right now.');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not send the alert.'));
+    } finally {
+      setNotifying(null);
+    }
+  };
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['medicines', search, page],
@@ -149,6 +166,7 @@ export const Medicines: React.FC = () => {
           ['all', 'All Medicines', Pill],
           ['low-stock', 'Low Stock', AlertTriangle],
           ['expiring', 'Expiring Batches', Snowflake],
+          ['ledger', 'Stock Ledger', ScrollText],
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
@@ -196,6 +214,13 @@ export const Medicines: React.FC = () => {
 
       {tab === 'low-stock' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          {!!lowStock?.length && (
+            <div className="flex justify-end px-4 pt-4">
+              <Button size="sm" variant="secondary" icon={BellRing} loading={notifying === 'low-stock'} onClick={() => handleNotify('low-stock')}>
+                Notify Inventory Manager
+              </Button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -235,6 +260,13 @@ export const Medicines: React.FC = () => {
 
       {tab === 'expiring' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          {!!expiring?.length && (
+            <div className="flex justify-end px-4 pt-4">
+              <Button size="sm" variant="secondary" icon={BellRing} loading={notifying === 'expiring'} onClick={() => handleNotify('expiring')}>
+                Notify Inventory Manager
+              </Button>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -274,6 +306,8 @@ export const Medicines: React.FC = () => {
           </div>
         </div>
       )}
+
+      {tab === 'ledger' && <StockLedgerTab />}
 
       {formMedicine !== undefined && (
         <MedicineFormDrawer

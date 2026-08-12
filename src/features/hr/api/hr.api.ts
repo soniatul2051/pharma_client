@@ -5,11 +5,19 @@ import type { Attendance, Shift, LeaveRequest, LeaveStatus, PayrollRun } from '@
 // rejects a truly bodyless POST (req.body undefined) even though every field
 // on CheckInDto is optional; axios sends no body/Content-Type at all when
 // .post() is called with no data argument.
-export const checkIn = () => unwrap<Attendance>(apiClient.post('/hr/attendance/check-in', {}));
-export const checkOut = () => unwrap<Attendance>(apiClient.post('/hr/attendance/check-out', {}));
+// FR-14.2: `source` lets a caller record where the check-in physically
+// happened — 'pos' when it's triggered from the Billing terminal instead of
+// the dedicated HR page, so an attendance record still shows an honest source
+// in the audit trail rather than always claiming 'manual'.
+export const checkIn = (source?: 'manual' | 'pos') => unwrap<Attendance>(apiClient.post('/hr/attendance/check-in', { source }));
+export const checkOut = (source?: 'manual' | 'pos') => unwrap<Attendance>(apiClient.post('/hr/attendance/check-out', { source }));
 
 export const listAttendance = (params: { employeeId?: string; from?: string; to?: string } = {}) =>
   unwrap<Attendance[]>(apiClient.get('/hr/attendance', { params }));
+
+// FR-14.2: self-scoped, not HR-role-gated — any staff member can read their
+// own today's check-in state (e.g. to render a POS Check In/Out button).
+export const getMyAttendanceToday = () => unwrap<Attendance | null>(apiClient.get('/hr/attendance/me/today'));
 
 export interface CreateShiftInput {
   employeeId: string;

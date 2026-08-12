@@ -9,8 +9,10 @@ export interface LoginResult {
   user?: AuthenticatedUser;
 }
 
-export const login = (email: string, password: string) =>
-  unwrap<LoginResult>(apiClient.post('/auth/login', { email, password }));
+// FR-1.2: email remains the primary login identifier; phone is an additional
+// alternative. Pass exactly one of the two.
+export const login = (identifier: { email?: string; phone?: string }, password: string) =>
+  unwrap<LoginResult>(apiClient.post('/auth/login', { ...identifier, password }));
 
 export const verifyOtpLogin = (email: string, otp: string) =>
   unwrap<LoginResult>(apiClient.post('/auth/login/verify-otp', { email, otp }));

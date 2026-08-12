@@ -28,11 +28,22 @@ const emptyForm: CreateMedicineInput = {
 
 interface Props {
   medicine?: Medicine | null;
+  /** Prefills name/HSN/GST% when creating (e.g. from a bill-import row) — ignored when editing. */
+  initialName?: string;
+  initialHsnCode?: string;
+  initialGstPercent?: number;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: Medicine) => void;
 }
 
-export const MedicineFormDrawer: React.FC<Props> = ({ medicine, onClose, onSaved }) => {
+export const MedicineFormDrawer: React.FC<Props> = ({
+  medicine,
+  initialName,
+  initialHsnCode,
+  initialGstPercent,
+  onClose,
+  onSaved,
+}) => {
   const [form, setForm] = useState<CreateMedicineInput>(
     medicine
       ? {
@@ -54,7 +65,12 @@ export const MedicineFormDrawer: React.FC<Props> = ({ medicine, onClose, onSaved
           wholesalePrice: medicine.wholesalePrice,
           wholesaleMinQty: medicine.wholesaleMinQty,
         }
-      : emptyForm,
+      : {
+          ...emptyForm,
+          name: initialName ?? '',
+          hsnCode: initialHsnCode ?? emptyForm.hsnCode,
+          gstPercent: initialGstPercent ?? emptyForm.gstPercent,
+        },
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -67,14 +83,15 @@ export const MedicineFormDrawer: React.FC<Props> = ({ medicine, onClose, onSaved
     setError('');
     setSaving(true);
     try {
+      let saved: Medicine;
       if (medicine) {
-        await medicineApi.updateMedicine(medicine._id, form);
+        saved = await medicineApi.updateMedicine(medicine._id, form);
         toast.success('Medicine updated');
       } else {
-        await medicineApi.createMedicine(form);
+        saved = await medicineApi.createMedicine(form);
         toast.success('Medicine created');
       }
-      onSaved();
+      onSaved(saved);
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not save medicine.'));
     } finally {

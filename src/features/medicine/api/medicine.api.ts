@@ -4,8 +4,10 @@ import type {
   Batch,
   ExpiringBatch,
   LowStockItem,
+  MedicineSupplierRow,
   PaginatedResult,
   StockAdjustmentType,
+  StockLedgerEntry,
 } from '@/shared/types';
 
 export interface ListMedicinesParams {
@@ -20,6 +22,10 @@ export const listMedicines = (params: ListMedicinesParams) =>
 export const getMedicine = (id: string) => unwrap<Medicine>(apiClient.get(`/medicines/${id}`));
 
 export const getSubstitutes = (id: string) => unwrap<Medicine[]>(apiClient.get(`/medicines/${id}/substitutes`));
+
+// Price/supplier comparison — every distributor who has sold this medicine, business-wide.
+export const getMedicineSuppliers = (id: string) =>
+  unwrap<MedicineSupplierRow[]>(apiClient.get(`/medicines/${id}/suppliers`));
 
 export type CreateMedicineInput = Omit<
   Medicine,
@@ -66,6 +72,7 @@ export interface CreateBatchInput {
   sellingPrice: number;
   quantity: number;
   rackLocation?: string;
+  freeQuantity?: string;
 }
 
 export const createBatch = (payload: CreateBatchInput) =>
@@ -86,3 +93,18 @@ export interface StockAdjustmentInput {
 
 export const adjustStock = (payload: StockAdjustmentInput) =>
   unwrap<Batch>(apiClient.post('/medicines/batches/adjust', payload));
+
+export interface StockLedgerParams {
+  branchId?: string;
+  medicineId?: string;
+  batchId?: string;
+  type?: string; // comma-separated StockAdjustmentType values
+  from?: string;
+  to?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export const listStockLedger = (params: StockLedgerParams) =>
+  unwrap<PaginatedResult<StockLedgerEntry>>(apiClient.get('/medicines/stock-ledger', { params }));

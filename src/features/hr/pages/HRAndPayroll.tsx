@@ -339,14 +339,14 @@ export const HRAndPayroll: React.FC = () => {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200">
-                    {['Employee', 'Basic', 'HRA', 'Allowances', 'Deductions', 'Gross', 'Net Pay'].map((h) => (
+                    {['Employee', 'Basic', 'HRA', 'Allowances', 'Deductions', 'Leave Deduction', 'Commission', 'Gross', 'Net Pay'].map((h) => (
                       <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {!payrollRuns || payrollRuns.length === 0 ? (
-                    <tr><td colSpan={7} className="px-4 py-10"><EmptyState icon={IndianRupee} title="No payroll run for this month" message="Run payroll to generate payslips for all staff." /></td></tr>
+                    <tr><td colSpan={9} className="px-4 py-10"><EmptyState icon={IndianRupee} title="No payroll run for this month" message="Run payroll to generate payslips for all staff." /></td></tr>
                   ) : (
                     payrollRuns.map((p) => (
                       <tr key={p._id} className="hover:bg-slate-50/60">
@@ -354,7 +354,9 @@ export const HRAndPayroll: React.FC = () => {
                         <td className="px-4 py-3 text-slate-600">{currency(p.basic)}</td>
                         <td className="px-4 py-3 text-slate-600">{currency(p.hra)}</td>
                         <td className="px-4 py-3 text-slate-600">{currency(p.allowances)}</td>
-                        <td className="px-4 py-3 text-slate-600">{currency(p.deductions + p.leaveDeduction)}</td>
+                        <td className="px-4 py-3 text-slate-600">{currency(p.deductions)}</td>
+                        <td className="px-4 py-3 text-rose-600">{p.leaveDeduction > 0 ? `−${currency(p.leaveDeduction)}` : currency(0)}</td>
+                        <td className="px-4 py-3 text-emerald-600">{p.commissionEarned > 0 ? `+${currency(p.commissionEarned)}` : currency(0)}</td>
                         <td className="px-4 py-3 text-slate-600">{currency(p.grossPay)}</td>
                         <td className="px-4 py-3 font-bold text-slate-800">{currency(p.netPay)}</td>
                       </tr>

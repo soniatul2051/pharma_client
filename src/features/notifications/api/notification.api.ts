@@ -14,3 +14,20 @@ export const listMyNotifications = (unreadOnly = false) =>
 
 export const markNotificationRead = (id: string) =>
   unwrap<InAppNotification>(apiClient.patch(`/notifications/${id}/read`));
+
+export interface SendResult {
+  channel: 'sms' | 'whatsapp' | 'email';
+  to: string;
+  status: 'sent' | 'failed';
+  error?: string;
+}
+
+// FR-18.2: send a bill/receipt copy via the configured SMS/WhatsApp/email provider.
+export const sendReceipt = (invoiceId: string, channel: 'sms' | 'whatsapp' | 'email') =>
+  unwrap<SendResult>(apiClient.post('/notifications/send-receipt', { invoiceId, channel }));
+
+export const dispatchLowStockAlerts = (branchId?: string) =>
+  unwrap<{ alerted: number; itemCount: number }>(apiClient.post('/notifications/alerts/low-stock', {}, { params: branchId ? { branchId } : {} }));
+
+export const dispatchExpiryAlerts = (branchId?: string) =>
+  unwrap<{ alerted: number; itemCount: number }>(apiClient.post('/notifications/alerts/expiry', {}, { params: branchId ? { branchId } : {} }));

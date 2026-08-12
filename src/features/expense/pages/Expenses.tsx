@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText, FileType } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { ExportMenu, downloadBlob, type ExportMenuOption } from '@/shared/ui/ExportMenu';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { EXPENSE_CATEGORY_LABELS, type Expense } from '@/shared/types';
 import * as expenseApi from '../api/expense.api';
+import type { ExpenseExportFormat } from '../api/expense.api';
 import { ExpenseFormDrawer } from './ExpenseFormDrawer';
+
+const EXPORT_FORMATS: ExportMenuOption<ExpenseExportFormat>[] = [
+  { format: 'excel', label: 'Excel', icon: FileSpreadsheet },
+  { format: 'csv', label: 'CSV', icon: FileText },
+  { format: 'pdf', label: 'PDF', icon: FileType },
+];
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -32,12 +40,22 @@ export const Expenses: React.FC = () => {
 
   const total = data?.docs.reduce((s, e) => s + e.amount, 0) ?? 0;
 
+  const handleExport = async (format: ExpenseExportFormat) => {
+    const blob = await expenseApi.exportExpenses({ branchId: activeBranchId ?? undefined }, format);
+    downloadBlob(blob, `expenses.${format === 'excel' ? 'xlsx' : format}`);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Expenses"
         subtitle="Manual expense recording by category"
-        actions={<Button icon={Plus} onClick={() => setShowForm(true)}>Record Expense</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
+            <Button icon={Plus} onClick={() => setShowForm(true)}>Record Expense</Button>
+          </div>
+        }
       />
 
       {data && data.docs.length > 0 && (

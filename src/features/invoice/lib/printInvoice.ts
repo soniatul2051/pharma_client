@@ -32,8 +32,12 @@ const printCss = (pageSize: string) => `
  */
 export function printInvoiceTemplate(templateKey: InvoiceTemplateKey | undefined, data: SampleInvoice) {
   const meta = TEMPLATES[templateKey ?? DEFAULT_TEMPLATE_KEY] ?? TEMPLATES[DEFAULT_TEMPLATE_KEY];
-  const isThermal = meta.printWidth === 302;
-  const pageSize = isThermal ? '80mm auto' : meta.printWidth === 1123 ? 'A4 landscape' : 'A4';
+  // 'pos' templates are thermal-roll receipts (80mm, 58mm, …) — their @page
+  // width must match the roll, not A4, or the printer either clips the
+  // content or leaves a huge blank margin. 96px/inch -> mm conversion so a
+  // new roll width just needs a new registry entry, no branching here.
+  const isThermal = meta.category === 'pos';
+  const pageSize = isThermal ? `${Math.round(meta.printWidth / 3.7795)}mm auto` : meta.printWidth === 1123 ? 'A4 landscape' : 'A4';
 
   let bodyHtml: string;
   try {

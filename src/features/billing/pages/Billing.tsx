@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Trash2, Plus, ShoppingCart, CheckCircle2, X, LayoutGrid, List,
-  Clock, PauseCircle, Printer, MessageCircle, Mail, UserPlus,
+  Clock, PauseCircle, Printer, MessageCircle, Mail, UserPlus, Users, Landmark,
+  LogIn, LogOut, Fingerprint,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
@@ -12,13 +14,15 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
-import { Role, PaymentMode, PAYMENT_MODE_LABELS, ScheduleType, type Medicine, type Customer, type Invoice } from '@/shared/types';
+import { useSessionStore, isModuleEnabled } from '@/features/auth/store/sessionStore';
+import { Role, PaymentMode, PAYMENT_MODE_LABELS, ScheduleType, OptionalModule, type Medicine, type Customer, type Invoice } from '@/shared/types';
 import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as customerApi from '@/features/customer/api/customer.api';
 import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import type { InvoiceItemInput } from '@/features/invoice/api/invoice.api';
 import * as schemeApi from '@/features/scheme/api/scheme.api';
+import * as doctorApi from '@/features/doctor/api/doctor.api';
+import * as hrApi from '@/features/hr/api/hr.api';
 import { enqueueOfflineInvoice } from '@/shared/lib/offlineQueue';
 import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
@@ -45,10 +49,12 @@ interface CartLine {
 }
 
 export const Billing: React.FC = () => {
+  const navigate = useNavigate();
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const currentUser = useSessionStore((s) => s.currentUser);
   const business = useSessionStore((s) => s.business);
   const canOverrideExpired = currentUser ? OVERRIDE_ROLES.includes(currentUser.role) : false;
+  const wholesaleEnabled = isModuleEnabled(OptionalModule.WHOLESALE);
   const queryClient = useQueryClient();
 
   const [medSearch, setMedSearch] = useState('');
@@ -115,6 +121,19 @@ export const Billing: React.FC = () => {
     })),
   });
   const schemeByLineKey = new Map(cart.map((l, i) => [l.key, schemePreviews[i]?.data ?? null]));
+
+  // FR-10.3: flag drug-drug interactions / known allergies against the
+  // customer's recorded patient history as items are added, not just at the
+  // very end — a pharmacist needs to catch this before totalling the bill.
+  const cartMedicineIds = cart.map((l) => l.medicine._id);
+  const { data: interactionCheck } = useQuery({
+    queryKey: ['pos-interaction-check', customer?._id, cartMedicineIds.join(',')],
+    queryFn: () => doctorApi.checkInteractions(customer!._id, cartMedicineIds),
+    enabled: !!customer && cartMedicineIds.length > 0,
+  });
+  const interactionFlags = interactionCheck?.flags ?? [];
+  const [interactionsAcknowledged, setInteractionsAcknowledged] = useState(false);
+  useEffect(() => { setInteractionsAcknowledged(false); }, [interactionFlags.length, customer?._id]);
   const effectiveDiscountPct = (l: CartLine) => {
     const scheme = schemeByLineKey.get(l.key);
     return scheme ? combineDiscountPct(l.discountPct, scheme.discountPct) : l.discountPct;
@@ -159,6 +178,15 @@ export const Billing: React.FC = () => {
   // "amount due" looks wrong until the invoice comes back from the API.
   const loyaltyDiscountPreview = customer ? Math.min(redeemPoints, customer.loyaltyPoints, previewGrandTotal) : 0;
   const adjustedGrandTotal = Math.max(0, round2(previewGrandTotal - loyaltyDiscountPreview + roundOff));
+  // FR-11.2: co-payment preview when the customer has an insurance policy on
+  // file — mirrors insurance.service.ts calculateCopay (claimAmount = bill *
+  // coveragePercent/100) so the cashier can quote the patient's actual
+  // out-of-pocket share before completing the sale. Purely informational here;
+  // the real claim is raised separately from the invoice after checkout.
+  const coveragePercent = customer?.insurancePolicy?.coveragePercent;
+  const hasInsurance = !!customer?.insurancePolicy?.policyNo && coveragePercent !== undefined;
+  const insuranceClaimAmount = hasInsurance ? round2((adjustedGrandTotal * (coveragePercent ?? 0)) / 100) : 0;
+  const insuranceCopayAmount = hasInsurance ? round2(adjustedGrandTotal - insuranceClaimAmount) : 0;
   const paidTotal = paymentSplits.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const balanceDue = Math.max(0, round2(adjustedGrandTotal - paidTotal));
   const changeDue = Math.max(0, round2(paidTotal - adjustedGrandTotal));
@@ -235,6 +263,10 @@ export const Billing: React.FC = () => {
     }
     if (balanceDue > 0 && !customer) {
       setError('A customer must be selected to record a partial/unpaid due.');
+      return;
+    }
+    if (interactionFlags.length > 0 && !interactionsAcknowledged) {
+      setError('Acknowledge the drug-interaction/allergy warning before completing the sale.');
       return;
     }
     setError('');
@@ -476,9 +508,30 @@ export const Billing: React.FC = () => {
         title="Billing (POS)"
         subtitle="Search medicines, build the cart, and take payment"
         actions={
-          <Button variant="secondary" icon={Clock} onClick={() => setHeldBillsOpen(true)}>
-            Held Bills
-          </Button>
+          <div className="flex items-center gap-2">
+            {wholesaleEnabled && (
+              <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold">
+                <button
+                  type="button"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm"
+                >
+                  <Users className="h-3.5 w-3.5" /> Customer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/wholesale')}
+                  title="Switch to Wholesale Billing"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-700"
+                >
+                  <Landmark className="h-3.5 w-3.5" /> Wholesaler
+                </button>
+              </div>
+            )}
+            <Button variant="secondary" icon={Clock} onClick={() => setHeldBillsOpen(true)}>
+              Held Bills
+            </Button>
+            <PosCheckInWidget />
+          </div>
         }
       />
 
@@ -691,6 +744,11 @@ export const Billing: React.FC = () => {
                 <div>
                   <div className="text-sm font-semibold text-slate-800">{customer.name}</div>
                   <div className="text-[11px] text-slate-400">{customer.phone} · {customer.customerId} · {customer.loyaltyPoints} pts</div>
+                  {hasInsurance && (
+                    <div className="mt-1">
+                      <Badge tone="indigo">Insured · {customer!.insurancePolicy!.insurerName || 'Policy'} · {coveragePercent}% covered</Badge>
+                    </div>
+                  )}
                 </div>
                 <button onClick={() => setCustomer(null)} className="text-slate-400 hover:text-rose-600">
                   <X className="h-4 w-4" />
@@ -769,6 +827,14 @@ export const Billing: React.FC = () => {
               <span>Est. Grand Total</span><span>{currency(adjustedGrandTotal)}</span>
             </div>
             <p className="text-[10px] text-slate-400">Server recomputes this from live batch prices on submit — should match unless stock changed mid-sale.</p>
+            {hasInsurance && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5">
+                <div className="text-[10.5px] font-bold text-indigo-700 uppercase tracking-wider">Insurance Co-payment ({coveragePercent}% coverage)</div>
+                <div className="flex justify-between text-xs text-indigo-700"><span>Insurer share (claimable)</span><span className="font-semibold">{currency(insuranceClaimAmount)}</span></div>
+                <div className="flex justify-between text-xs font-bold text-indigo-800"><span>Patient co-pay (collect now)</span><span>{currency(insuranceCopayAmount)}</span></div>
+                <p className="text-[10px] text-indigo-500">Raise the insurance claim for the insurer's share from Insurance → Claims after this sale.</p>
+              </div>
+            )}
             <FormField label="Order Notes" hint="Optional">
               <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. Gift wrap, call before delivery…" className="text-xs" />
             </FormField>
@@ -842,6 +908,23 @@ export const Billing: React.FC = () => {
             {balanceDue > 0 && !customer && (
               <p className="text-[10.5px] text-rose-500">A customer must be selected to record a partial/unpaid due.</p>
             )}
+
+            {interactionFlags.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2">
+                <div className="text-xs font-bold text-amber-800">⚠ Drug interaction / allergy warning</div>
+                <ul className="space-y-1">
+                  {interactionFlags.map((f) => (
+                    <li key={f.medicineId} className="text-[11px] text-amber-700">
+                      <span className="font-semibold">{f.medicineName}:</span> {f.reasons.join('; ')}
+                    </li>
+                  ))}
+                </ul>
+                <label className="flex items-center gap-2 text-[11px] font-semibold text-amber-800">
+                  <input type="checkbox" checked={interactionsAcknowledged} onChange={(e) => setInteractionsAcknowledged(e.target.checked)} />
+                  I've reviewed this and confirm it's safe to dispense
+                </label>
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -902,6 +985,65 @@ export const Billing: React.FC = () => {
         </Drawer>
       )}
     </div>
+  );
+};
+
+// FR-14.2: staff attendance check-in/out achievable right from the POS
+// terminal, not only from the dedicated HR & Payroll page — the backend
+// already had /hr/attendance/check-in|out accept a `source`, this is the
+// first caller that actually sends 'pos'. Real biometric hardware (fingerprint/
+// face scanner wired to the terminal) is out of scope without physical
+// hardware to integrate against; this covers the software side of "check in
+// from the terminal you're already standing at".
+const PosCheckInWidget: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [acting, setActing] = useState(false);
+
+  const { data: mine } = useQuery({
+    queryKey: ['pos-my-attendance'],
+    queryFn: hrApi.getMyAttendanceToday,
+  });
+
+  const checkedIn = !!mine?.checkIn;
+  const checkedOut = !!mine?.checkOut;
+
+  const handleClick = async () => {
+    setActing(true);
+    try {
+      if (!checkedIn) {
+        await hrApi.checkIn('pos');
+        toast.success('Checked in for today');
+      } else if (!checkedOut) {
+        await hrApi.checkOut('pos');
+        toast.success('Checked out — see you tomorrow');
+      }
+      queryClient.invalidateQueries({ queryKey: ['pos-my-attendance'] });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not record attendance.'));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  if (checkedIn && checkedOut) {
+    return (
+      <Badge tone="emerald" className="!py-1.5 !px-2.5">
+        <Fingerprint className="h-3 w-3 mr-1 inline" /> Shift complete
+      </Badge>
+    );
+  }
+
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      icon={checkedIn ? LogOut : LogIn}
+      onClick={handleClick}
+      loading={acting}
+      title="Staff attendance — check in/out from this terminal"
+    >
+      {checkedIn ? 'Check Out' : 'Check In'}
+    </Button>
   );
 };
 

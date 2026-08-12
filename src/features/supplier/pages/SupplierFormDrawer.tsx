@@ -1,20 +1,26 @@
 import React, { useState } from 'react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
-import { FormField, Input } from '@/shared/ui/Field';
+import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import type { Supplier } from '@/shared/types';
+import { SupplierType, SUPPLIER_TYPE_LABELS, type Supplier } from '@/shared/types';
 import * as supplierApi from '../api/supplier.api';
 import type { CreateSupplierInput } from '../api/supplier.api';
 
 const emptyForm: CreateSupplierInput = {
   name: '',
+  brandName: '',
+  supplierType: undefined,
   phone: '',
+  alternateNumber: '',
   email: '',
+  website: '',
   gstin: '',
+  panNumber: '',
   address: { addressLine: '', city: '', state: '', pinCode: '' },
   paymentTermsDays: 30,
+  notes: '',
 };
 
 export const SupplierFormDrawer: React.FC<{ supplier?: Supplier | null; onClose: () => void; onSaved: () => void }> = ({
@@ -26,11 +32,17 @@ export const SupplierFormDrawer: React.FC<{ supplier?: Supplier | null; onClose:
     supplier
       ? {
           name: supplier.name,
+          brandName: supplier.brandName ?? '',
+          supplierType: supplier.supplierType,
           phone: supplier.phone ?? '',
+          alternateNumber: supplier.alternateNumber ?? '',
           email: supplier.email ?? '',
+          website: supplier.website ?? '',
           gstin: supplier.gstin ?? '',
+          panNumber: supplier.panNumber ?? '',
           address: supplier.address ?? { addressLine: '', city: '', state: '', pinCode: '' },
           paymentTermsDays: supplier.paymentTermsDays,
+          notes: supplier.notes ?? '',
         }
       : emptyForm,
   );
@@ -46,7 +58,18 @@ export const SupplierFormDrawer: React.FC<{ supplier?: Supplier | null; onClose:
     setError('');
     setSaving(true);
     try {
-      const payload = { ...form, phone: form.phone || undefined, email: form.email || undefined, gstin: form.gstin || undefined };
+      const payload = {
+        ...form,
+        brandName: form.brandName || undefined,
+        supplierType: form.supplierType || undefined,
+        phone: form.phone || undefined,
+        alternateNumber: form.alternateNumber || undefined,
+        email: form.email || undefined,
+        website: form.website || undefined,
+        gstin: form.gstin || undefined,
+        panNumber: form.panNumber || undefined,
+        notes: form.notes || undefined,
+      };
       if (supplier) {
         await supplierApi.updateSupplier(supplier._id, payload);
         toast.success('Supplier updated');
@@ -77,23 +100,49 @@ export const SupplierFormDrawer: React.FC<{ supplier?: Supplier | null; onClose:
     >
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <FormField label="Supplier Name" required>
-          <Input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="MedSupply Distributors" />
-        </FormField>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Supplier Name" required>
+            <Input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="MedSupply Distributors" />
+          </FormField>
+          <FormField label="Brand Name">
+            <Input value={form.brandName} onChange={(e) => set('brandName', e.target.value)} placeholder="Optional trading name" />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Supplier Type">
+            <Select value={form.supplierType ?? ''} onChange={(e) => set('supplierType', (e.target.value || undefined) as CreateSupplierInput['supplierType'])}>
+              <option value="">Select type…</option>
+              {Object.values(SupplierType).map((t) => (
+                <option key={t} value={t}>{SUPPLIER_TYPE_LABELS[t]}</option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Payment Terms (days)">
+            <Input type="number" min={0} value={form.paymentTermsDays} onChange={(e) => set('paymentTermsDays', Number(e.target.value))} />
+          </FormField>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="Phone">
             <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="9900990099" />
           </FormField>
+          <FormField label="Alternate Number">
+            <Input value={form.alternateNumber} onChange={(e) => set('alternateNumber', e.target.value)} placeholder="—" />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
           <FormField label="Email">
             <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="orders@medsupply.com" />
+          </FormField>
+          <FormField label="Website">
+            <Input type="url" value={form.website} onChange={(e) => set('website', e.target.value)} placeholder="https://..." />
           </FormField>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <FormField label="GSTIN">
-            <Input value={form.gstin} onChange={(e) => set('gstin', e.target.value)} placeholder="29ABCDE1234F1Z5" />
+            <Input value={form.gstin} onChange={(e) => set('gstin', e.target.value.toUpperCase())} placeholder="29ABCDE1234F1Z5" />
           </FormField>
-          <FormField label="Payment Terms (days)">
-            <Input type="number" min={0} value={form.paymentTermsDays} onChange={(e) => set('paymentTermsDays', Number(e.target.value))} />
+          <FormField label="PAN Number">
+            <Input value={form.panNumber} onChange={(e) => set('panNumber', e.target.value.toUpperCase())} placeholder="AAAAA0000A" />
           </FormField>
         </div>
         <FormField label="Address Line">
@@ -104,6 +153,9 @@ export const SupplierFormDrawer: React.FC<{ supplier?: Supplier | null; onClose:
           <FormField label="State"><Input value={form.address?.state} onChange={(e) => setAddress('state', e.target.value)} /></FormField>
           <FormField label="Pin Code"><Input value={form.address?.pinCode} onChange={(e) => setAddress('pinCode', e.target.value)} /></FormField>
         </div>
+        <FormField label="Notes">
+          <Textarea rows={2} value={form.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Internal remarks about this supplier…" />
+        </FormField>
       </form>
     </Drawer>
   );

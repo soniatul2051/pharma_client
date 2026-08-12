@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Upload } from 'lucide-react';
+import { Upload, RefreshCw } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
 import { Select } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { SyncDirection, SyncOwner, type SyncConnection, type CdmEntityType } from '@/shared/types';
+import { SyncDirection, SyncOwner, SyncConnectorType, type SyncConnection, type CdmEntityType } from '@/shared/types';
 import * as integrationApi from '../api/integration.api';
 import { ImportFileModal } from './ImportFileModal';
 
@@ -46,14 +46,29 @@ const PolicyRow: React.FC<{ connectionId: string; entityType: CdmEntityType; pol
   );
 };
 
-export const ConnectionDetailDrawer: React.FC<{ connection: SyncConnection; onClose: () => void }> = ({ connection, onClose }) => {
+export const ConnectionDetailDrawer: React.FC<{ connection: SyncConnection; onClose: () => void }> = ({ connection: initialConnection, onClose }) => {
+  const [connection, setConnection] = useState(initialConnection);
   const [importOpen, setImportOpen] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: status, refetch: refetchStatus } = useQuery({
     queryKey: ['integration-status', connection._id],
     queryFn: () => integrationApi.getConnectionStatus(connection._id),
   });
+
+  const handleRegeneratePairingCode = async () => {
+    setRegenerating(true);
+    try {
+      const updated = await integrationApi.regeneratePairingCode(connection._id);
+      setConnection(updated);
+      toast.success('New pairing code generated');
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate a new pairing code.'));
+    } finally {
+      setRegenerating(false);
+    }
+  };
   const { data: policies } = useQuery({
     queryKey: ['integration-policies', connection._id],
     queryFn: () => integrationApi.listPolicies(connection._id),
@@ -86,6 +101,19 @@ export const ConnectionDetailDrawer: React.FC<{ connection: SyncConnection; onCl
           {connection.connectorType === 'fileDrop' && (
             <div className="flex justify-end">
               <Button icon={Upload} size="sm" onClick={() => setImportOpen(true)}>Import File</Button>
+            </div>
+          )}
+
+          {connection.connectorType === SyncConnectorType.LOCAL_AGENT && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+              <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Local Agent Pairing Code</h3>
+              <div className="flex items-center justify-between gap-2 bg-slate-900 rounded-xl px-4 py-3">
+                <span className="text-lg font-mono font-bold tracking-[0.15em] text-white">{connection.pairingCode ?? '—'}</span>
+                <Button size="sm" variant="secondary" icon={RefreshCw} loading={regenerating} onClick={handleRegeneratePairingCode}>
+                  Reissue
+                </Button>
+              </div>
+              <p className="text-[10.5px] text-slate-400">Enter this code in the downloadable PharmaCore Local Agent to link it to this connection.</p>
             </div>
           )}
 

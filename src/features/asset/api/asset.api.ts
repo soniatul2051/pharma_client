@@ -1,5 +1,5 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
-import type { Asset, ColdChainLog } from '@/shared/types';
+import type { Asset, ColdChainLog, ExcursionBatch } from '@/shared/types';
 
 export const listAssets = (branchId?: string) => unwrap<Asset[]>(apiClient.get('/assets', { params: branchId ? { branchId } : {} }));
 
@@ -27,3 +27,6 @@ export const ingestColdChainReading = (payload: { batchId: string; temperature: 
 
 export const clearExcursion = (batchId: string) =>
   unwrap<unknown>(apiClient.patch(`/assets/cold-chain/batches/${batchId}/clear-excursion`, {}));
+
+export const listExcursionBatches = (branchId?: string) =>
+  unwrap<ExcursionBatch[]>(apiClient.get('/assets/cold-chain/excursions', { params: branchId ? { branchId } : {} }));

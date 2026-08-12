@@ -160,7 +160,7 @@ export const Compliance: React.FC = () => {
                     <tr key={i} className="hover:bg-slate-50/60">
                       <td className="px-4 py-3"><Badge tone="slate">{a.scope}</Badge></td>
                       <td className="px-4 py-3 font-semibold text-slate-700">{a.name}</td>
-                      <td className="px-4 py-3 text-slate-600">{a.type === 'drugLicense' ? 'Drug License' : 'Shop License'}</td>
+                      <td className="px-4 py-3 text-slate-600">{a.type === 'drugLicense' ? 'Drug License' : a.type === 'gstRegistration' ? 'GST Registration' : 'Shop License'}</td>
                       <td className="px-4 py-3"><Badge tone="amber">{new Date(a.expiry).toLocaleDateString('en-IN')}</Badge></td>
                     </tr>
                   ))

@@ -1,28 +1,44 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Plus, ClipboardList, RotateCcw } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus, ClipboardList, RotateCcw, ScanLine, Sparkles, Check, FileText } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
+import { openBlobInNewTab } from '@/shared/ui/ExportMenu';
+import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { refLabel } from '@/shared/lib/refs';
+import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
-import type { PurchaseOrder } from '@/shared/types';
+import { Role, PurchaseOrderStatus, type PurchaseOrder } from '@/shared/types';
 import * as purchaseOrderApi from '../api/purchaseOrder.api';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderFormDrawer';
 import { PODetailDrawer } from './PODetailDrawer';
+import { BillImportModal } from '../components/BillImportModal';
 
-type Tab = 'all' | 'returns';
+type Tab = 'all' | 'drafts' | 'returns';
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+const GENERATE_ROLES: string[] = [Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN, Role.INVENTORY_MANAGER];
+const APPROVE_ROLES: string[] = [Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN];
 
 export const PurchaseOrders: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const currentUser = useSessionStore((s) => s.currentUser);
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('all');
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
+  const [showBillImport, setShowBillImport] = useState(false);
   const [detail, setDetail] = useState<PurchaseOrder | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [printingReturnId, setPrintingReturnId] = useState<string | null>(null);
+
+  const canGenerate = currentUser ? GENERATE_ROLES.includes(currentUser.role) : false;
+  const canApprove = currentUser ? APPROVE_ROLES.includes(currentUser.role) : false;
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['purchase-orders', activeBranchId, page],
@@ -30,11 +46,64 @@ export const PurchaseOrders: React.FC = () => {
     enabled: tab === 'all',
   });
 
+  const { data: drafts, isLoading: draftsLoading } = useQuery({
+    queryKey: ['purchase-order-drafts', activeBranchId],
+    queryFn: () => purchaseOrderApi.listPurchaseOrders({ branchId: activeBranchId ?? undefined, status: PurchaseOrderStatus.DRAFT, limit: 50 }),
+    enabled: tab === 'drafts',
+  });
+
   const { data: returns, isLoading: returnsLoading } = useQuery({
     queryKey: ['purchase-returns', activeBranchId],
     queryFn: () => purchaseOrderApi.listPurchaseReturns({ branchId: activeBranchId ?? undefined }),
     enabled: tab === 'returns',
   });
+
+  const handleGenerateDrafts = async () => {
+    setGenerating(true);
+    try {
+      const result = await purchaseOrderApi.autoGeneratePOs(activeBranchId ?? undefined);
+      if (result.draftsCreated > 0) {
+        toast.success(`${result.draftsCreated} draft PO(s) generated for ${result.itemsIncluded} low-stock item(s) — pending Admin approval.`);
+      } else {
+        toast.success('No new reorder drafts needed right now.');
+      }
+      if (result.skippedNoSupplierHistory.length > 0) {
+        toast.error(`${result.skippedNoSupplierHistory.length} low-stock item(s) skipped — no purchase history to infer a supplier from.`);
+      }
+      queryClient.invalidateQueries({ queryKey: ['purchase-order-drafts'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate reorder drafts.'));
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handlePrintReturnChallan = async (id: string) => {
+    setPrintingReturnId(id);
+    try {
+      const blob = await purchaseOrderApi.getReturnDispatchNote(id);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate dispatch note.'));
+    } finally {
+      setPrintingReturnId(null);
+    }
+  };
+
+  const handleApprove = async (id: string) => {
+    setApprovingId(id);
+    try {
+      await purchaseOrderApi.approvePurchaseOrder(id);
+      toast.success('Purchase order approved and marked as ordered');
+      queryClient.invalidateQueries({ queryKey: ['purchase-order-drafts'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not approve this purchase order.'));
+    } finally {
+      setApprovingId(null);
+    }
+  };
 
   const columns: Column<PurchaseOrder>[] = [
     {
@@ -58,11 +127,21 @@ export const PurchaseOrders: React.FC = () => {
       <PageHeader
         title="Purchase Orders"
         subtitle="Procurement, goods-received stock-in, and purchase returns"
-        actions={<Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>}
+        actions={
+          <div className="flex items-center gap-2">
+            {canGenerate && (
+              <Button variant="secondary" icon={Sparkles} onClick={handleGenerateDrafts} loading={generating}>
+                Generate Reorder Drafts
+              </Button>
+            )}
+            <Button variant="secondary" icon={ScanLine} onClick={() => setShowBillImport(true)}>Import from Bill</Button>
+            <Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>
+          </div>
+        }
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
-        {([['all', 'All Orders', ClipboardList], ['returns', 'Purchase Returns', RotateCcw]] as const).map(([key, label, Icon]) => (
+        {([['all', 'All Orders', ClipboardList], ['drafts', 'Pending Approval', Sparkles], ['returns', 'Purchase Returns', RotateCcw]] as const).map(([key, label, Icon]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -91,22 +170,68 @@ export const PurchaseOrders: React.FC = () => {
         </>
       )}
 
+      {tab === 'drafts' && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500 max-w-2xl">
+            FR-2.11: auto-drafted when a medicine's stock falls to/below its low-stock threshold, sourced from the
+            supplier/price of that medicine's most recent purchase. These are never sent automatically — an Admin
+            must approve each one before it becomes a real order.
+          </p>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    {['PO Number', 'Supplier', 'Items', 'Total', ''].map((h) => (
+                      <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {draftsLoading ? (
+                    <tr><td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
+                  ) : !drafts || drafts.docs.length === 0 ? (
+                    <tr><td colSpan={5} className="px-4 py-10"><EmptyState title="No drafts pending" message="Auto-generated reorder drafts awaiting approval will show up here." /></td></tr>
+                  ) : (
+                    drafts.docs.map((po) => (
+                      <tr key={po._id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => setDetail(po)}>
+                        <td className="px-4 py-3 font-semibold text-slate-700">{po.poNumber}</td>
+                        <td className="px-4 py-3 text-slate-600">{refLabel(po.supplierId)}</td>
+                        <td className="px-4 py-3 text-slate-600">{po.items.length}</td>
+                        <td className="px-4 py-3 text-slate-600">{currency(po.totalAmount)}</td>
+                        <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                          {canApprove && (
+                            <Button size="sm" icon={Check} loading={approvingId === po._id} onClick={() => handleApprove(po._id)}>
+                              Approve
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {tab === 'returns' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  {['Date', 'Supplier', 'Medicine', 'Batch', 'Qty', 'Reason'].map((h) => (
+                  {['Date', 'Supplier', 'Medicine', 'Batch', 'Qty', 'Reason', ''].map((h) => (
                     <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {returnsLoading ? (
-                  <tr><td colSpan={6} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
+                  <tr><td colSpan={7} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
                 ) : !returns || returns.length === 0 ? (
-                  <tr><td colSpan={6} className="px-4 py-10"><EmptyState title="No purchase returns" message="Returns to suppliers will show up here." /></td></tr>
+                  <tr><td colSpan={7} className="px-4 py-10"><EmptyState title="No purchase returns" message="Returns to suppliers will show up here." /></td></tr>
                 ) : (
                   returns.map((r) => (
                     <tr key={r._id} className="hover:bg-slate-50/60">
@@ -116,6 +241,16 @@ export const PurchaseOrders: React.FC = () => {
                       <td className="px-4 py-3 text-slate-500">{r.batchNo}</td>
                       <td className="px-4 py-3 text-slate-600">{r.quantity}</td>
                       <td className="px-4 py-3 text-slate-500">{r.reason}</td>
+                      <td className="px-4 py-3">
+                        <button
+                          disabled={printingReturnId === r._id}
+                          onClick={() => handlePrintReturnChallan(r._id)}
+                          className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 disabled:opacity-50"
+                          title="Print delivery challan"
+                        >
+                          <FileText className="h-3.5 w-3.5" /> Challan
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -126,6 +261,7 @@ export const PurchaseOrders: React.FC = () => {
       )}
 
       {showForm && <PurchaseOrderFormDrawer onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); refetch(); }} />}
+      {showBillImport && <BillImportModal onClose={() => setShowBillImport(false)} onImported={refetch} />}
       {detail && <PODetailDrawer po={detail} onClose={() => setDetail(null)} />}
     </div>
   );

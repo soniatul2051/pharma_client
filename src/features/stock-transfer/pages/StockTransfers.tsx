@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Plus, FileText } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { openBlobInNewTab } from '@/shared/ui/ExportMenu';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
@@ -32,6 +33,19 @@ export const StockTransfers: React.FC = () => {
 
   const canApprove = currentUser ? APPROVE_ROLES.includes(currentUser.role) : false;
   const canManage = currentUser ? MANAGE_ROLES.includes(currentUser.role) : false;
+  const [printingId, setPrintingId] = useState<string | null>(null);
+
+  const handlePrintDispatchNote = async (id: string) => {
+    setPrintingId(id);
+    try {
+      const blob = await stockTransferApi.getTransferDispatchNote(id);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate dispatch note.'));
+    } finally {
+      setPrintingId(null);
+    }
+  };
 
   const runAction = async (id: string, action: (id: string) => Promise<StockTransfer>, successMsg: string) => {
     setActingId(id);
@@ -65,6 +79,16 @@ export const StockTransfers: React.FC = () => {
       header: '',
       render: (t) => (
         <div className="flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+          {(t.status === StockTransferStatus.DISPATCHED || t.status === StockTransferStatus.RECEIVED) && (
+            <button
+              disabled={printingId === t._id}
+              onClick={() => handlePrintDispatchNote(t._id)}
+              className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 disabled:opacity-50"
+              title="Print delivery challan"
+            >
+              <FileText className="h-3.5 w-3.5" /> Challan
+            </button>
+          )}
           {t.status === StockTransferStatus.REQUESTED && canApprove && (
             <>
               <button disabled={actingId === t._id} onClick={() => runAction(t._id, stockTransferApi.approveTransfer, 'Transfer approved')} className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 disabled:opacity-50">Approve</button>

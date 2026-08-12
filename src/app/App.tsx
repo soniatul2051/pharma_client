@@ -7,7 +7,9 @@ import { AppShell } from '@/shared/layout/AppShell';
 import { ToastContainer } from '@/shared/ui';
 import { AUTH_ROUTES, PROTECTED_ROUTES } from '@/app/routes';
 import { bootstrapSession } from '@/features/auth/api/session';
+import { IdleSessionMonitor } from '@/features/auth/components/IdleSessionMonitor';
 import { RealtimeProvider } from './RealtimeProvider';
+import { SupplierPortalApp } from '@/features/supplier-portal/SupplierPortalApp';
 
 // Restores a session from a persisted access token before the router
 // renders, so a page refresh doesn't bounce a logged-in user to /login.
@@ -48,6 +50,7 @@ const AuthRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
 const LayoutWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <AuthGuard>
+    <IdleSessionMonitor />
     <AppShell>{children}</AppShell>
   </AuthGuard>
 );
@@ -67,6 +70,10 @@ export const App: React.FC = () => {
           {PROTECTED_ROUTES.map((route) => (
             <Route key={route.path} path={route.path} element={<LayoutWrapper>{route.element}</LayoutWrapper>} />
           ))}
+
+          {/* FR-6.7: supplier self-service portal — its own auth surface,
+              deliberately outside AuthGuard/AppShell (see SupplierPortalApp.tsx). */}
+          <Route path="/supplier-portal/*" element={<SupplierPortalApp />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

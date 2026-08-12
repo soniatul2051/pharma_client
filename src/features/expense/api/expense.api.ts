@@ -13,3 +13,11 @@ export interface CreateExpenseInput {
 }
 
 export const createExpense = (payload: CreateExpenseInput) => unwrap<Expense>(apiClient.post('/expenses', payload));
+
+export type ExpenseExportFormat = 'excel' | 'csv' | 'pdf';
+
+// FR-12.6: expense register export for the accountant.
+export const exportExpenses = async (params: { branchId?: string; category?: ExpenseCategory; from?: string; to?: string }, format: ExpenseExportFormat) => {
+  const res = await apiClient.get('/expenses/export', { params: { ...params, format }, responseType: 'blob' });
+  return res.data as Blob;
+};

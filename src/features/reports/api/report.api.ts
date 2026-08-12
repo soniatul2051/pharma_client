@@ -26,6 +26,15 @@ export interface ProfitAndLoss {
 export const getProfitAndLoss = (params: { from?: string; to?: string; branchId?: string }) =>
   unwrap<ProfitAndLoss>(apiClient.get('/reports/profit-loss', { params }));
 
+export type PLExportFormat = 'excel' | 'csv' | 'pdf' | 'tally';
+
+// FR-12.6: P&L export — Excel/CSV/PDF for a human, or a Tally-compatible XML
+// voucher import for accountants who keep books in Tally.
+export const exportProfitAndLoss = async (params: { from?: string; to?: string; branchId?: string }, format: PLExportFormat) => {
+  const res = await apiClient.get('/reports/profit-loss/export', { params: { ...params, format }, responseType: 'blob' });
+  return res.data as Blob;
+};
+
 export interface SalesReport {
   period: { from: string; to: string };
   summary: { revenue: number; invoiceCount: number; qtySold: number; avgBillValue: number };
