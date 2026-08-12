@@ -40,6 +40,7 @@ const emptyBatchForm = (medicineId: string, branchId: string): AddBatchForm => (
   sellingPrice: 0,
   quantity: 0,
   rackLocation: '',
+  freeQuantity: '',
   supplierId: NO_SUPPLIER,
 });
 
@@ -255,6 +256,15 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                     />
                   </FormField>
                 )}
+                {!!batchForm.supplierId && (
+                  <FormField label="Free / Bonus Qty" hint="As printed on the bill, e.g. &quot;11+1&quot; — reference only, not added to Quantity above.">
+                    <Input
+                      value={batchForm.freeQuantity}
+                      onChange={(e) => setBatchForm((f) => ({ ...f, freeQuantity: e.target.value }))}
+                      placeholder="—"
+                    />
+                  </FormField>
+                )}
                 <div className="flex justify-end">
                   <Button type="submit" size="sm" loading={saving}>
                     Save Batch
@@ -268,7 +278,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200">
-                      {['Batch No', 'Expiry', 'Qty', 'MRP', 'Supplier', 'Rack', 'Status', ''].map((h) => (
+                      {['Batch No', 'Expiry', 'Qty', 'Free', 'MRP', 'Supplier', 'Rack', 'Status', ''].map((h) => (
                         <th key={h} className="text-left px-3 py-2.5 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
                           {h}
                         </th>
@@ -278,11 +288,11 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                   <tbody className="divide-y divide-slate-100">
                     {isLoading ? (
                       <tr>
-                        <td colSpan={8} className="px-3 py-8 text-center text-xs text-slate-400">Loading…</td>
+                        <td colSpan={9} className="px-3 py-8 text-center text-xs text-slate-400">Loading…</td>
                       </tr>
                     ) : !batches || batches.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-3 py-8">
+                        <td colSpan={9} className="px-3 py-8">
                           <EmptyState title="No batches yet" message="Add a batch to start tracking stock for this medicine." />
                         </td>
                       </tr>
@@ -294,6 +304,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                             {new Date(b.expiryDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
                           </td>
                           <td className="px-3 py-2.5 text-slate-600">{b.quantity}</td>
+                          <td className="px-3 py-2.5 text-slate-500">{b.freeQuantity || '—'}</td>
                           <td className="px-3 py-2.5 text-slate-600">{currency(b.sellingPrice)}</td>
                           <td className="px-3 py-2.5 text-slate-500">{b.supplierId ? refLabel(b.supplierId) : '—'}</td>
                           <td className="px-3 py-2.5 text-slate-500">{b.rackLocation || '—'}</td>

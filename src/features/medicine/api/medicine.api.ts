@@ -72,6 +72,7 @@ export interface CreateBatchInput {
   sellingPrice: number;
   quantity: number;
   rackLocation?: string;
+  freeQuantity?: string;
 }
 
 export const createBatch = (payload: CreateBatchInput) =>

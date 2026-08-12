@@ -17,6 +17,42 @@ import { MedicineFormDrawer } from '@/features/medicine/pages/MedicineFormDrawer
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
+// Generic business-entity words that carry almost no distinguishing signal
+// between two DIFFERENT suppliers (nearly every pharma distributor's name
+// contains one of these) — stripped before comparing names so a shared
+// "Pharma"/"Distributors" doesn't mask an otherwise completely different
+// business, the same way generic dosage-form words ("TAB", "SYP") are
+// already excluded from medicine-name matching on the backend.
+const SUPPLIER_NAME_STOPWORDS = new Set([
+  'pharma', 'pharmaceuticals', 'pharmaceutical', 'medical', 'medicals', 'medicos',
+  'distributors', 'distributor', 'traders', 'trading', 'enterprises', 'enterprise',
+  'agencies', 'agency', 'company', 'corporation', 'corp', 'co', 'pvt', 'private',
+  'ltd', 'limited', 'and', 'the', 'stores', 'store',
+]);
+
+const significantSupplierWords = (name: string): Set<string> =>
+  new Set(
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter((w) => w.length > 2 && !SUPPLIER_NAME_STOPWORDS.has(w)),
+  );
+
+/** Loose, generic name-overlap check — not tied to any specific supplier.
+ *  Flags a likely mismatch (e.g. the wrong supplier picked from a dropdown)
+ *  without blocking anything; the pharmacist reviews and decides. Only
+ *  fires when both names actually have distinguishing words to compare. */
+const supplierNameLooksMismatched = (selectedName: string, guess: string | null): boolean => {
+  if (!guess) return false;
+  const a = significantSupplierWords(selectedName);
+  const b = significantSupplierWords(guess);
+  if (a.size === 0 || b.size === 0) return false;
+  const overlap = [...a].filter((w) => b.has(w)).length;
+  return overlap / Math.min(a.size, b.size) < 0.5;
+};
+
 interface MatchedMedicine {
   _id: string;
   name: string;
@@ -156,6 +192,8 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<ConfirmBillImportResult | null>(null);
   const [createMedicineFor, setCreateMedicineFor] = useState<number | null>(null);
+  const [extractedSupplierName, setExtractedSupplierName] = useState<string | null>(null);
+  const [invoiceDiscount, setInvoiceDiscount] = useState<number | null>(null);
 
   const { data: supplierResults } = useQuery({
     queryKey: ['bill-import-supplier-search', supplierSearch],
@@ -174,6 +212,8 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
       const res = await purchaseOrderApi.extractBill(file);
       setRows(toRows(res.lines));
       setCandidatesByRow(res.lines.map((l) => l.candidates));
+      setExtractedSupplierName(res.supplierNameGuess);
+      setInvoiceDiscount(res.invoiceDiscount);
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not read this bill.'));
     } finally {
@@ -205,6 +245,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
           quantity: r.quantity,
           purchasePrice: r.purchasePrice,
           sellingPrice: r.sellingPrice,
+          freeQuantity: r.freeQuantity || undefined,
         })),
       });
       setResult(res);
@@ -219,13 +260,32 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
     }
   };
 
-  // GST included on top so this lines up with what the physical invoice
-  // actually charges — the number a pharmacist can sanity-check against the
-  // bill's own grand total.
+  // Sanity-check numbers meant to line up with what the physical invoice
+  // actually charges. Built from each line's own printed Amount (what the
+  // bill actually totals that row at) rather than re-deriving qty×purchase
+  // price, which silently drops any per-line rounding/quirks the bill
+  // itself has. quantity×purchasePrice is only a fallback for a row whose
+  // Amount the model genuinely couldn't read.
+  //
+  // An invoice-level discount (e.g. "Sch. Disc.") applies to the bill as a
+  // whole, not to any one line — apportioned here across included rows by
+  // their share of the line-amount total, then GST is computed on each
+  // row's own post-discount taxable amount at its own gstPercent, since
+  // different rows can carry different GST rates.
   const includedRows = rows?.filter((r) => r.include) ?? [];
-  const subtotal = includedRows.reduce((s, r) => s + r.quantity * r.purchasePrice, 0);
-  const gstTotal = includedRows.reduce((s, r) => s + (r.quantity * r.purchasePrice * (r.gstPercent ?? 0)) / 100, 0);
+  const lineAmount = (r: Row) => r.amount ?? r.quantity * r.purchasePrice;
+  const totalLineAmount = includedRows.reduce((s, r) => s + lineAmount(r), 0);
+  const discount = invoiceDiscount ?? 0;
+  const subtotal = Math.max(0, totalLineAmount - discount);
+  const gstTotal = includedRows.reduce((s, r) => {
+    const amt = lineAmount(r);
+    const discountShare = totalLineAmount > 0 ? (amt / totalLineAmount) * discount : 0;
+    const taxable = Math.max(0, amt - discountShare);
+    return s + (taxable * (r.gstPercent ?? 0)) / 100;
+  }, 0);
   const grandTotal = subtotal + gstTotal;
+  const supplierMismatch =
+    !!supplier && supplierNameLooksMismatched(supplier.name, extractedSupplierName);
 
   return (
     <>
@@ -315,6 +375,12 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
             <p className="text-xs text-slate-500">
               {rows.length} line{rows.length === 1 ? '' : 's'} read from the bill for <span className="font-semibold text-slate-700">{supplier?.name}</span>. Review each row — unmatched products need a medicine selected before they can be imported.
             </p>
+            {supplierMismatch && (
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-xs flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                This bill looks like it's from <span className="font-semibold">"{extractedSupplierName}"</span>, not the selected supplier <span className="font-semibold">"{supplier?.name}"</span> — double-check before confirming.
+              </div>
+            )}
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-sm">
                 <thead>
@@ -342,7 +408,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
                       {/* As printed on the bill — reference only, not sent to confirmBillImport (Batch has no HSN/Pack/Rate/Dis/tax columns); HSN + combined GST% seed a newly-created medicine instead. */}
                       <td className="px-2.5 py-2 align-top w-20 text-xs text-slate-500 whitespace-nowrap">{row.hsn ?? '—'}</td>
                       <td className="px-2.5 py-2 align-top w-20 text-xs text-slate-500 whitespace-nowrap">{row.packSize ?? '—'}</td>
-                      <td className="px-2.5 py-2 align-top w-28">
+                      <td className="px-2.5 py-2 align-top w-36">
                         <Input value={row.batchNo} onChange={(e) => updateRow(i, { batchNo: e.target.value })} className="py-1! px-2! text-xs" />
                       </td>
                       <td className="px-2.5 py-2 align-top w-36">
@@ -351,15 +417,15 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
                       <td className="px-2.5 py-2 align-top w-20">
                         <Input type="number" min={0} value={row.quantity} onChange={(e) => updateRow(i, { quantity: Number(e.target.value) })} className="py-1! px-2! text-xs" />
                       </td>
-                      <td className="px-2.5 py-2 align-top w-16">
+                      <td className="px-2.5 py-2 align-top w-20">
                         <Input value={row.freeQuantity} onChange={(e) => updateRow(i, { freeQuantity: e.target.value })} placeholder="—" className="py-1! px-2! text-xs" />
                       </td>
                       <td className="px-2.5 py-2 align-top w-20 text-xs text-slate-500 whitespace-nowrap">{row.rate != null ? currency(row.rate) : '—'}</td>
                       <td className="px-2.5 py-2 align-top w-16 text-xs text-slate-500 whitespace-nowrap">{row.discountPercent != null ? `${row.discountPercent}%` : '—'}</td>
-                      <td className="px-2.5 py-2 align-top w-24">
+                      <td className="px-2.5 py-2 align-top w-28">
                         <Input type="number" min={0} value={row.purchasePrice} onChange={(e) => updateRow(i, { purchasePrice: Number(e.target.value) })} className="py-1! px-2! text-xs" />
                       </td>
-                      <td className="px-2.5 py-2 align-top w-24">
+                      <td className="px-2.5 py-2 align-top w-28">
                         <Input type="number" min={0} value={row.sellingPrice} onChange={(e) => updateRow(i, { sellingPrice: Number(e.target.value) })} className="py-1! px-2! text-xs" />
                       </td>
                       <td className="px-2.5 py-2 align-top w-16 text-xs text-slate-500 whitespace-nowrap">{row.sgstPercent != null ? `${row.sgstPercent}%` : '—'}</td>
@@ -371,6 +437,9 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
               </table>
             </div>
             <div className="flex justify-end items-center gap-4 text-xs text-slate-500">
+              {invoiceDiscount != null && invoiceDiscount > 0 && (
+                <span>Invoice discount: <span className="font-semibold text-slate-700">-{currency(invoiceDiscount)}</span></span>
+              )}
               <span>Subtotal: <span className="font-semibold text-slate-700">{currency(subtotal)}</span></span>
               <span>Est. GST: <span className="font-semibold text-slate-700">{currency(gstTotal)}</span></span>
               <span>Est. total (incl. GST) — compare to the bill's grand total: <span className="font-bold text-slate-800">{currency(grandTotal)}</span></span>

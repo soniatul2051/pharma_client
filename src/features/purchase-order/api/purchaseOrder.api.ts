@@ -29,6 +29,7 @@ export interface GoodsReceivedInput {
   quantity: number;
   purchasePrice: number;
   sellingPrice: number;
+  freeQuantity?: string;
 }
 
 export const goodsReceivedNote = (payload: GoodsReceivedInput) =>
@@ -65,6 +66,7 @@ export interface ConfirmBillImportItem {
   quantity: number;
   purchasePrice: number;
   sellingPrice: number;
+  freeQuantity?: string | null;
 }
 
 export interface ConfirmBillImportResult {

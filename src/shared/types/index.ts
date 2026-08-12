@@ -342,6 +342,9 @@ export interface Batch {
   sellingPrice: number;
   quantity: number;
   supplierId?: Ref<{ name: string; supplierId?: string }>;
+  // Free/Bonus/Scheme units from the most recent receipt, exactly as
+  // printed on the supplier bill (e.g. "11+1") — reference only.
+  freeQuantity?: string | null;
   rackLocation?: string;
   isTemperatureExcursion: boolean;
   isActive: boolean;
@@ -1311,6 +1314,7 @@ export interface ExtractedBill {
   supplierNameGuess: string | null;
   invoiceNumberGuess: string | null;
   invoiceDateGuess: string | null;
+  invoiceDiscount: number | null;
   lines: ExtractedBillLine[];
 }
 
