@@ -19,6 +19,7 @@
   --color-indigo-700: var(--indigo-700);
   --color-indigo-800: var(--indigo-800);
   --color-indigo-900: var(--indigo-900);
+  --card:oklch(0.216 0.006 56.043);
 }
 
 body {
@@ -65,7 +66,7 @@ input[type="number"] {
 }
 
 .glass-panel-dark {
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(9, 9, 11, 0.8);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -87,6 +88,12 @@ input[type="number"] {
    @layer utilities in the cascade. Receipt/invoice previews keep their own
    inline styles and stay paper-white on purpose.
 
+   Palette: zinc (Tailwind's neutral grey). Surfaces are zinc-950/900/800,
+   borders zinc-800/700/600, text zinc-50 down to zinc-500 — deliberately
+   hue-free, so the only colour in dark mode comes from the accent theme and
+   the status tints (emerald/amber/rose/sky), which stay as translucent
+   overlays and read cleanly against neutral grey.
+
    Note: indigo-* overrides used to live here too (bg-indigo-50, text-indigo-600,
    etc.) but they've moved to the variable-backed system in the "Theme tokens"
    block below — keeping them here as static hex would permanently win over the
@@ -96,20 +103,20 @@ input[type="number"] {
   color-scheme: dark;
 }
 .dark body {
-  background-color: #0b1020;
+  background-color: #09090b;
   color: #dbe2ef;
 }
 
 /* Surfaces */
-.dark .bg-white { background-color: #111a30; }
-.dark .bg-white\/95 { background-color: rgba(17, 26, 48, 0.95); }
-.dark .bg-white\/55 { background-color: rgba(17, 26, 48, 0.55); }
-.dark .bg-gray-100 { background-color: #212d47; }
-.dark .bg-gray-50 { background-color: #182339; }
-.dark .bg-slate-50 { background-color: #182339; }
-.dark .bg-slate-100 { background-color: #212d47; }
-.dark .bg-slate-200 { background-color: #2b3855; }
-.dark .bg-slate-50\/50 { background-color: rgba(24, 35, 57, 0.5); }
+.dark .bg-white { background-color: #000; }
+.dark .bg-white\/95 { background-color: rgba(24, 24, 27, 0.95); }
+.dark .bg-white\/55 { background-color: rgba(24, 24, 27, 0.55); }
+.dark .bg-gray-100 { background-color: #1f2937; }
+.dark .bg-gray-50 { background-color: #1c1c1f; }
+.dark .bg-slate-50 { background-color: #1c1c1f; }
+.dark .bg-slate-100 { background-color: #1f2937; }
+.dark .bg-slate-200 { background-color: #3f3f46; }
+.dark .bg-slate-50\/50 { background-color: rgba(28, 28, 31, 0.5); }
 .dark .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14); }
 .dark .bg-emerald-50\/20 { background-color: rgba(16, 185, 129, 0.08); }
 .dark .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14); }
@@ -129,11 +136,11 @@ input[type="number"] {
 .dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.22); }
 
 /* Borders */
-.dark .border-slate-100 { border-color: #212d47; }
-.dark .border-slate-300\/30 { border-color: rgba(43, 56, 85, 0.6); }
-.dark .border-gray-200\/20 { border-color: rgba(43, 56, 85, 0.5); }
-.dark .border-slate-200 { border-color: #2b3855; }
-.dark .border-slate-300 { border-color: #394a70; }
+.dark .border-slate-100 { border-color: #27272a; }
+.dark .border-slate-300\/30 { border-color: rgba(63, 63, 70, 0.6); }
+.dark .border-gray-200\/20 { border-color: rgba(63, 63, 70, 0.5); }
+.dark .border-slate-200 { border-color: #3f3f46; }
+.dark .border-slate-300 { border-color: #52525b; }
 .dark .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35); }
 .dark .border-emerald-100 { border-color: rgba(16, 185, 129, 0.25); }
 .dark .border-emerald-50 { border-color: rgba(16, 185, 129, 0.18); }
@@ -145,51 +152,52 @@ input[type="number"] {
 .dark .border-sky-200 { border-color: rgba(14, 165, 233, 0.35); }
 .dark .border-red-200 { border-color: rgba(220, 38, 38, 0.35); }
 .dark .border-violet-100 { border-color: rgba(139, 92, 246, 0.25); }
-.dark .border-slate-200\/60 { border-color: rgba(43, 56, 85, 0.7); }
+.dark .border-slate-200\/60 { border-color: rgba(63, 63, 70, 0.7); }
 
 /* Dividers */
-.dark .divide-slate-100 > :not(:last-child) { border-color: #212d47; }
-.dark .divide-slate-200 > :not(:last-child) { border-color: #2b3855; }
+.dark .divide-slate-100 > :not(:last-child) { border-color: #27272a; }
+.dark .divide-slate-200 > :not(:last-child) { border-color: #3f3f46; }
 
 /* Text */
-.dark .text-slate-800 { color: #e7ecf6; }
-.dark .text-slate-900 { color: #f1f4fa; }
-.dark .text-slate-700 { color: #cfd8e8; }
-.dark .text-slate-600 { color: #a9b6cd; }
-.dark .text-slate-500 { color: #8b99b3; }
-.dark .text-slate-300 { color: #45536f; }
+.dark .text-slate-800 { color: #f4f4f5; }
+.dark .text-slate-900 { color: #fafafa; }
+.dark .text-slate-700 { color: #d4d4d8; }
+.dark .text-slate-600 { color: #a1a1aa; }
+.dark .text-slate-500 { color: #8b8b93; }
+.dark .text-slate-400 { color: #8b8b93; }
+.dark .text-slate-300 { color: #52525b; }
 .dark .text-emerald-700 { color: #6ee7b7; }
 .dark .text-amber-700 { color: #fcd34d; }
 .dark .text-amber-600 { color: #fbbf24; }
 .dark .text-rose-700 { color: #fda4af; }
 .dark .text-rose-500 { color: #fb7185; }
 .dark .text-emerald-600 { color: #34d399; }
-.dark .text-gray-600 { color: #a9b6cd; }
-.dark .placeholder-slate-400::placeholder { color: #5c6b8a; }
+.dark .text-gray-600 { color: #a1a1aa; }
+.dark .placeholder-slate-400::placeholder { color: #808088; }
 
 /* Gradients (sidebar brand text & footer box use dark-on-light gradients) */
-.dark .from-gray-800 { --tw-gradient-from: #e7ecf6; }
-.dark .to-gray-600 { --tw-gradient-to: #a9b6cd; }
-.dark .from-gray-50 { --tw-gradient-from: #182339; }
-.dark .to-gray-100 { --tw-gradient-to: #212d47; }
+.dark .from-gray-800 { --tw-gradient-from: #f4f4f5; }
+.dark .to-gray-600 { --tw-gradient-to: #a1a1aa; }
+.dark .from-gray-50 { --tw-gradient-from: #1c1c1f; }
+.dark .to-gray-100 { --tw-gradient-to: #27272a; }
 
 /* Hover states */
-.dark .hover\:bg-slate-50:hover { background-color: #182339; }
-.dark .hover\:bg-slate-100:hover { background-color: #212d47; }
-.dark .hover\:bg-slate-50\/50:hover { background-color: rgba(24, 35, 57, 0.6); }
+.dark .hover\:bg-slate-50:hover { background-color: #1c1c1f; }
+.dark .hover\:bg-slate-100:hover { background-color: #1f2937; }
+.dark .hover\:bg-slate-50\/50:hover { background-color: rgba(28, 28, 31, 0.6); }
 .dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.22); }
 .dark .hover\:bg-rose-50:hover { background-color: rgba(225, 29, 72, 0.14); }
-.dark .hover\:text-slate-600:hover { color: #cfd8e8; }
+.dark .hover\:text-slate-600:hover { color: #d4d4d8; }
 
 /* Misc */
 .dark .shadow-sm, .dark .shadow-md, .dark .shadow-lg, .dark .shadow-xl, .dark .shadow-2xl {
   --tw-shadow-color: rgba(0, 0, 0, 0.45);
 }
-.dark .ring-2.ring-white { --tw-ring-color: #111a30; }
-.dark ::-webkit-scrollbar-thumb { background: #334155; }
-.dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+.dark .ring-2.ring-white { --tw-ring-color: #18181b; }
+.dark ::-webkit-scrollbar-thumb { background: #3f3f46; }
+.dark ::-webkit-scrollbar-thumb:hover { background: #52525b; }
 .dark .glass-panel {
-  background: rgba(17, 26, 48, 0.75);
+  background: rgba(24, 24, 27, 0.75);
   border-color: rgba(255, 255, 255, 0.06);
 }
 
@@ -277,6 +285,10 @@ input[type="number"] {
   --teacher-bg:     #DFF0E6;
   --notif-dot:      #EF5B5B;
 
+  /* Scrim behind drawers/modals. A token rather than a utility because the
+     two themes need different colours, not different opacities of one. */
+  --overlay: rgba(15, 23, 42, 0.40);
+
   --shadow-soft: 0 10px 30px -18px rgba(31, 36, 48, .45);
 
   --font-ui:   'Figtree', system-ui, sans-serif;
@@ -303,40 +315,49 @@ input[type="number"] {
   --indigo-border: var(--indigo-300);
   --indigo-text:   var(--indigo-700);
 
-  --page:         #0f1117;
-  --surface:      #1f2937;
-  --muted:        #374151;
-  --sidebar-bg:   #09090b;
-  --content-bg:   #1a1f2e;
-  --subtle:       #374151;
-  --border:       #374151;
-  --border-soft:  #1f2937;
-  --border-faint: #1a2030;
-  --divider:      #1f2937;
+  /* Zinc ladder — neutral grey. Surfaces climb 950 → 900 so depth reads as
+     elevation rather than hue: the page sits darkest and cards lift off it.
+     The one deliberate exception is the secondary component surface
+     (--muted/--subtle), which is #1f2937 — near-identical in lightness to the
+     zinc-800 it replaced, so the elevation ladder is unchanged, but carrying a
+     slight blue cast that separates interactive chrome (inputs, chips,
+     toolbars, hover states) from the flat card behind it. */
+  --page:         #09090b;   /* zinc-950 */
+  --surface:      #000;   /* zinc-900 */
+  --muted:        #1f2937;   /* secondary component surface */
+  --sidebar-bg:   #000;   /* zinc-950 — flush with the page */
+  --content-bg:   #111113;   /* a hair above the page, to separate the canvas */
+  --subtle:       #1f2937;   /* secondary component surface */
+  --border:       #3f3f46;   /* zinc-700 */
+  --border-soft:  #27272a;   /* zinc-800 */
+  --border-faint: #212124;
+  --divider:      #27272a;   /* zinc-800 */
 
   --ink:         var(--indigo-600);
-  --body:        #f1f5f9;
-  --label:       #e2e8f0;
-  --secondary:   #cbd5e1;
-  --muted-text:  #94a3b8;
-  --faint:       #64748b;
-  --placeholder: #475569;
-  --disabled:    #334155;
+  --body:        #fafafa;    /* zinc-50  */
+  --label:       #e4e4e7;    /* zinc-200 */
+  --secondary:   #d4d4d8;    /* zinc-300 */
+  --muted-text:  #a1a1aa;    /* zinc-400 */
+  --faint:       #8a8a92;    /* 5.2:1 — hints and timestamps stay legible */
+  --placeholder: #808088;    /* 4.5:1 on --surface — see the note below */
+  --disabled:    #3f3f46;    /* zinc-700 */
 
   --sidebar-brand: #ffffff;
-  --nav-group-label: #475569;
+  --nav-group-label: #52525b;
 
   --success:        #34d399;
   --success-bg:     rgba(52, 211, 153, 0.12);
   --warning:        #f87171;
   --warning-bg:     rgba(248, 113, 113, 0.10);
   --warning-border: rgba(248, 113, 113, 0.20);
-  --neutral:        #9ca3af;
+  --neutral:        #a1a1aa;
   --neutral-bg:     #1f2937;
   --purple:         #a78bfa;
   --purple-bg:      rgba(167, 139, 250, 0.12);
   --teacher:        #34d399;
   --teacher-bg:     rgba(52, 211, 153, 0.12);
+
+  --overlay: rgba(0, 0, 0, 0.66);
 
   --shadow-soft: 0 10px 30px -18px rgba(0, 0, 0, .6);
 }
@@ -452,37 +473,37 @@ html.dark[data-color-theme="custom"],
   min-height: 220px;
 }
 .dark .rq-editor .ql-toolbar {
-  border-color: #2b3855;
-  background: #182339;
+  border-color: #3f3f46;
+  background: #1c1c1f;
 }
 .dark .rq-editor .ql-container {
-  border-color: #2b3855;
+  border-color: #3f3f46;
 }
 .dark .rq-editor .ql-editor {
-  color: #f1f4fa;
+  color: #fafafa;
 }
 .dark .rq-editor .ql-editor.ql-blank::before {
-  color: #64748b;
+  color: #71717a;
 }
 .dark .rq-editor .ql-stroke {
-  stroke: #a9b6cd;
+  stroke: #a1a1aa;
 }
 .dark .rq-editor .ql-fill {
-  fill: #a9b6cd;
+  fill: #a1a1aa;
 }
 .dark .rq-editor .ql-picker {
-  color: #a9b6cd;
+  color: #a1a1aa;
 }
 .dark .rq-editor .ql-picker-options {
-  background: #182339;
-  border-color: #2b3855;
+  background: #1c1c1f;
+  border-color: #3f3f46;
 }
 .dark .rq-editor button:hover .ql-stroke,
 .dark .rq-editor .ql-picker-label:hover .ql-stroke {
-  stroke: #4f46e5;
+  stroke: var(--indigo-600);
 }
 .dark .rq-editor button:hover .ql-fill {
-  fill: #4f46e5;
+  fill: var(--indigo-600);
 }
 
 /* Rendered Terms & Conditions HTML (preview modal + printed documents) */
@@ -492,11 +513,11 @@ html.dark[data-color-theme="custom"],
   color: #334155;
 }
 .dark .rq-content {
-  color: #cfd8e8;
+  color: #d4d4d8;
 }
 .rq-content p { margin: 0 0 0.6em; }
 .rq-content ul, .rq-content ol { margin: 0 0 0.6em; padding-left: 1.4em; }
 .rq-content a { color: #4f46e5; text-decoration: underline; }
 .rq-content table { border-collapse: collapse; width: 100%; margin: 0 0 0.6em; }
 .rq-content table td, .rq-content table th { border: 1px solid #e2e8f0; padding: 4px 8px; }
-.dark .rq-content table td, .dark .rq-content table th { border-color: #2b3855; }
+.dark .rq-content table td, .dark .rq-content table th { border-color: #3f3f46; }

@@ -1,7 +1,7 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as XLSX from 'xlsx';
-import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins } from 'lucide-react';
+import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins, FilterX } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -15,7 +15,9 @@ import type { Customer } from '@/shared/types';
 import * as customerApi from '../api/customer.api';
 import { CustomerFormDrawer } from './CustomerFormDrawer';
 import { CustomerDetailDrawer } from './CustomerDetailDrawer';
-import { CustomerBulkImportModal } from './CustomerBulkImportModal';
+import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
+import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { CUSTOMER_IMPORT_FIELDS } from './customerImportFields';
 
 type Tab = 'all' | 'dues';
 
@@ -36,7 +38,10 @@ const whatsappReminderLink = (customer: Customer) => {
 
 export const Customers: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
-  const [search, setSearch] = useState('');
+  // Seeded from ?q= so a global-search hit lands on the record rather than
+  // an unfiltered list — this app has no detail routes, only list pages.
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [formCustomer, setFormCustomer] = useState<Customer | null | undefined>(undefined);
@@ -46,6 +51,7 @@ export const Customers: React.FC = () => {
   const [selected, setSelected] = useState<Customer[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useQuery({
@@ -102,30 +108,6 @@ export const Customers: React.FC = () => {
     }
   };
 
-  const handleExport = () => {
-    const rows = (tab === 'all' ? data?.docs : dues) ?? [];
-    if (rows.length === 0) {
-      toast.error('Nothing to export.');
-      return;
-    }
-    const ws = XLSX.utils.json_to_sheet(
-      rows.map((c) => ({
-        'Customer ID': c.customerId ?? '',
-        Name: c.name,
-        Phone: c.phone,
-        Email: c.email ?? '',
-        Orders: c.totalOrders,
-        'Total Spent': c.totalSpent,
-        Outstanding: c.outstandingDue,
-        'Loyalty Points': c.loyaltyPoints,
-        Status: c.isActive ? 'Active' : 'Inactive',
-      })),
-    );
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Customers');
-    XLSX.writeFile(wb, `customers-${tab}-${new Date().toISOString().slice(0, 10)}.xlsx`);
-  };
-
   const columns: Column<Customer>[] = [
     {
       key: 'name',
@@ -153,7 +135,7 @@ export const Customers: React.FC = () => {
     },
     {
       key: 'actions',
-      header: '',
+      header: 'Action',
       render: (c) => (
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <button
@@ -226,21 +208,17 @@ export const Customers: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5">
+    // Fills the viewport instead of growing past it: stats and tabs stay put
+    // and the table body scrolls internally, so the page itself never scrolls.
+    <div className="h-full flex flex-col gap-5 min-h-0">
+      {/* Actions moved into the table toolbar; the header keeps the title. */}
       <PageHeader
         title="Customers"
         subtitle="Customer master, running ledger, and pending dues"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Import</Button>
-            <Button variant="secondary" icon={Download} onClick={handleExport}>Export</Button>
-            <Button icon={Plus} onClick={() => setFormCustomer(null)}>Add Customer</Button>
-          </div>
-        }
       />
 
       {stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
           {[
             { label: 'Total', value: stats.total, icon: Users, tone: 'text-slate-600 bg-slate-100' },
             { label: 'Active', value: stats.active, icon: UserCheck, tone: 'text-emerald-600 bg-emerald-50' },
@@ -261,7 +239,7 @@ export const Customers: React.FC = () => {
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200">
+      <div className="flex items-center gap-1.5 border-b border-slate-200 shrink-0">
         {([
           ['all', 'All Customers', Users],
           ['dues', 'Pending Dues', Receipt],
@@ -280,45 +258,62 @@ export const Customers: React.FC = () => {
       </div>
 
       {tab === 'all' && (
-        <>
-          <div className="flex items-center gap-2">
-            <SearchInput
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(1);
-              }}
-              placeholder="Search by name, phone, email…"
-            />
-            {selected.length > 0 && (
-              <Button variant="danger" size="sm" icon={Trash2} onClick={handleBulkDelete} loading={bulkDeleting}>
-                Deactivate {selected.length}
-              </Button>
-            )}
-          </div>
-          <DataTable
-            columns={columns}
-            data={data?.docs ?? []}
-            rowKey={(c) => c._id}
-            loading={isLoading}
-            emptyTitle="No customers yet"
-            emptyMessage="Add your first customer to start building their ledger."
-            onRowClick={(c) => setDetailFor(c)}
-            selectable
-            onSelectionChange={setSelected}
-            // Built-in footer: passing onPageSizeChange is what surfaces the
-            // rows-per-page select. It resets to page 1 on change itself.
-            totalItems={data?.total ?? 0}
-            currentPage={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        </>
+        <DataTable
+          className="flex-1 min-h-0"
+          columns={columns}
+          data={data?.docs ?? []}
+          rowKey={(c) => c._id}
+          loading={isLoading}
+          emptyTitle="No customers yet"
+          emptyMessage="Add your first customer to start building their ledger."
+          onRowClick={(c) => setDetailFor(c)}
+          selectable
+          onSelectionChange={setSelected}
+          // Search on the left, record actions on the right. Bounded width
+          // rather than flex-1 — ml-auto on the action group is what holds the
+          // split, so the search stays beside the controls that filter it.
+          toolbar={
+            <>
+              <div className="w-full sm:w-72 shrink-0">
+                <SearchInput
+                  value={search}
+                  onChange={(v) => {
+                    setSearch(v);
+                    setPage(1);
+                  }}
+                  placeholder="Search by name, phone, email…"
+                />
+              </div>
+              {search && (
+                <Button variant="secondary" size="sm" icon={FilterX} onClick={() => { setSearch(''); setPage(1); }}>
+                  Clear
+                </Button>
+              )}
+              {selected.length > 0 && (
+                <Button variant="danger" size="sm" icon={Trash2} onClick={handleBulkDelete} loading={bulkDeleting}>
+                  Deactivate {selected.length}
+                </Button>
+              )}
+              <div className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" icon={Upload} onClick={() => setImportOpen(true)}>Import</Button>
+                <Button variant="secondary" size="sm" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
+                <Button size="sm" icon={Plus} onClick={() => setFormCustomer(null)}>Add Customer</Button>
+              </div>
+            </>
+          }
+          // Built-in footer: passing onPageSizeChange is what surfaces the
+          // rows-per-page select. It resets to page 1 on change itself.
+          totalItems={data?.total ?? 0}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       )}
 
       {tab === 'dues' && (
         <DataTable
+          className="flex-1 min-h-0"
           columns={duesColumns}
           data={dues ?? []}
           rowKey={(c) => c._id}
@@ -326,6 +321,20 @@ export const Customers: React.FC = () => {
           emptyTitle="No dues"
           emptyMessage="No customers currently owe anything."
           onRowClick={(c) => setDetailFor(c)}
+          // The actions moved off the page header, so this tab carries the ones
+          // that still make sense here — a dues list is a report, not a place
+          // to bulk-import.
+          toolbar={
+            <>
+              <span className="text-xs" style={{ color: 'var(--muted-text)' }}>
+                {dues ? `${dues.length} customer${dues.length === 1 ? '' : 's'} with an outstanding balance` : ''}
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
+                <Button size="sm" icon={Plus} onClick={() => setFormCustomer(null)}>Add Customer</Button>
+              </div>
+            </>
+          }
         />
       )}
 
@@ -360,9 +369,30 @@ export const Customers: React.FC = () => {
       )}
 
       {importOpen && (
-        <CustomerBulkImportModal
+        <QueuedImportModal
+          api={customerApi.customerIo}
+          title="Bulk Import Customers"
+          queryKey="customer-bulk-upload"
+          targetFields={CUSTOMER_IMPORT_FIELDS}
+          matchingNote="Existing customers are matched on phone and updated, not duplicated."
+          skippedNote="Skipped rows were missing a name or phone, or repeated a phone number already in the file."
           onClose={() => setImportOpen(false)}
           onImported={invalidateAll}
+        />
+      )}
+
+      {exportOpen && (
+        <QueuedExportModal
+          api={customerApi.customerIo}
+          title="Export Customers"
+          entityNoun="customers"
+          queryKey="customer-export"
+          params={{ search: search || undefined, hasDues: tab === 'dues' || undefined }}
+          filterNotes={[
+            ...(tab === 'dues' ? ['Only customers with an outstanding due.'] : []),
+            ...(search ? [`Filtered by your current search: \u201C${search}\u201D`] : []),
+          ]}
+          onClose={() => setExportOpen(false)}
         />
       )}
     </div>

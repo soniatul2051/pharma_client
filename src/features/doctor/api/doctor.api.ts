@@ -1,4 +1,5 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
+import { makeQueuedIoApi } from '@/shared/lib/queuedIo';
 import type {
   Doctor,
   Prescription,
@@ -60,3 +61,9 @@ export const checkInteractions = (customerId: string, medicineIds: string[]) =>
   unwrap<{ flags: InteractionFlag[]; requiresAcknowledgment: boolean }>(
     apiClient.get(`/prescriptions/customer/${customerId}/interaction-check`, { params: { medicineIds: medicineIds.join(',') } }),
   );
+
+/**
+ * Queued bulk import + export (BULK_DATA_UPLOAD / DATA_EXPORT).
+ * Export filters: search, specialty, isActive.
+ */
+export const doctorIo = makeQueuedIoApi('/doctors', 'doctor');

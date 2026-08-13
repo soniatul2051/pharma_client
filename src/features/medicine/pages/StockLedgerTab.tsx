@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownCircle, ArrowUpCircle, Filter, X } from 'lucide-react';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
-import { Pagination } from '@/shared/ui/Pagination';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Badge, type BadgeTone } from '@/shared/ui/Badge';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
@@ -44,7 +43,10 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const limit = compact ? 10 : 20;
+  // Compact (inside BatchesDrawer) keeps a fixed short page — it is a preview,
+  // not a browsable ledger, so it gets no pager and no rows-per-page select.
+  const [pageSize, setPageSize] = useState(compact ? 10 : 20);
+  const limit = pageSize;
 
   const params = useMemo(
     () => ({
@@ -165,80 +167,105 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
     },
   ];
 
-  return (
-    <div className="space-y-3">
-      {!compact && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search medicine or batch no…" className="max-w-xs" />
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => { setFrom(e.target.value); setPage(1); }}
-            className="h-[38px] text-sm border border-slate-200 rounded-xl px-2.5 bg-white"
-          />
-          <span className="text-xs text-slate-400">→</span>
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => { setTo(e.target.value); setPage(1); }}
-            className="h-[38px] text-sm border border-slate-200 rounded-xl px-2.5 bg-white"
-          />
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border ${
-              showFilters ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-white border-slate-200 text-slate-600'
-            }`}
-          >
-            <Filter className="h-3.5 w-3.5" />
-            Types
-            {typeFilter.length > 0 && (
-              <span className="bg-indigo-600 text-white text-[10px] font-bold rounded-full px-1.5">{typeFilter.length}</span>
-            )}
-          </button>
-          {hasFilters && (
-            <button
-              onClick={() => { setTypeFilter([]); setFrom(''); setTo(''); setSearch(''); setPage(1); }}
-              className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs border border-slate-200 text-slate-500 hover:text-slate-700 bg-white"
-            >
-              <X className="h-3 w-3" /> Clear
-            </button>
-          )}
-        </div>
+  const dateInput = 'h-[34px] text-sm rounded-lg px-2.5 border outline-none';
+  const dateStyle = { background: 'var(--subtle)', borderColor: 'var(--border)', color: 'var(--body)' };
+
+  const toolbar = compact ? undefined : (
+    <>
+      <div className="w-full sm:w-64 shrink-0">
+        <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search medicine or batch no…" />
+      </div>
+
+      <input type="date" value={from} max={to || undefined}
+        onChange={(e) => { setFrom(e.target.value); setPage(1); }} className={dateInput} style={dateStyle} />
+      <span className="text-xs" style={{ color: 'var(--faint)' }}>→</span>
+      <input type="date" value={to} min={from || undefined}
+        onChange={(e) => { setTo(e.target.value); setPage(1); }} className={dateInput} style={dateStyle} />
+
+      <button
+        type="button"
+        onClick={() => setShowFilters((v) => !v)}
+        className="flex items-center gap-1.5 px-3 h-[34px] rounded-lg text-xs font-semibold border transition-colors"
+        style={{
+          background: showFilters ? 'var(--indigo-active)' : 'var(--subtle)',
+          borderColor: showFilters ? 'var(--indigo-border)' : 'var(--border)',
+          color: showFilters ? 'var(--indigo-text)' : 'var(--muted-text)',
+        }}
+      >
+        <Filter className="h-3.5 w-3.5" />
+        Types
+        {typeFilter.length > 0 && (
+          <span className="text-[10px] font-bold rounded-full px-1.5" style={{ background: 'var(--indigo-600)', color: '#fff' }}>
+            {typeFilter.length}
+          </span>
+        )}
+      </button>
+
+      {hasFilters && (
+        <button
+          type="button"
+          onClick={() => { setTypeFilter([]); setFrom(''); setTo(''); setSearch(''); setPage(1); }}
+          className="flex items-center gap-1 px-3 h-[34px] rounded-lg text-xs border transition-colors"
+          style={{ background: 'var(--subtle)', borderColor: 'var(--border)', color: 'var(--muted-text)' }}
+        >
+          <X className="h-3 w-3" /> Clear
+        </button>
       )}
 
-      {!compact && showFilters && (
-        <div className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex flex-wrap gap-1.5">
+      {/* Full-width so the chips wrap onto their own line inside the toolbar
+          rather than forcing a second card above the table. */}
+      {showFilters && (
+        <div className="w-full flex flex-wrap gap-1.5 pt-1">
           {ALL_TYPES.map((t) => {
             const active = typeFilter.includes(t);
-            const meta = TYPE_META[t];
             return (
               <button
                 key={t}
+                type="button"
                 onClick={() => toggleType(t)}
-                className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
-                  active ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-500 bg-slate-50'
-                }`}
+                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors"
+                style={{
+                  background: active ? 'var(--indigo-active)' : 'var(--subtle)',
+                  borderColor: active ? 'var(--indigo-border)' : 'var(--border)',
+                  color: active ? 'var(--indigo-text)' : 'var(--muted-text)',
+                }}
               >
-                {meta.label}
+                {TYPE_META[t].label}
               </button>
             );
           })}
         </div>
       )}
+    </>
+  );
 
-      <DataTable
-        columns={columns}
-        data={data?.docs ?? []}
-        rowKey={(r) => r._id}
-        loading={isLoading}
-        emptyTitle="No stock movements yet"
-        emptyMessage="Purchases, sales, returns, transfers and manual adjustments will appear here."
-      />
-
-      {!compact && data && (
-        <Pagination currentPage={data.currentPage} totalPages={data.totalPages} total={data.total} pageLimit={data.pageLimit} onPageChange={setPage} />
-      )}
-    </div>
+  // Full mode fills whatever height the tab gives it and scrolls the rows
+  // internally; compact sits in a drawer and keeps its natural height.
+  return compact ? (
+    <DataTable
+      columns={columns}
+      data={data?.docs ?? []}
+      rowKey={(r) => r._id}
+      loading={isLoading}
+      emptyTitle="No stock movements yet"
+      emptyMessage="Purchases, sales, returns, transfers and manual adjustments will appear here."
+    />
+  ) : (
+    <DataTable
+      className="h-full min-h-0"
+      columns={columns}
+      data={data?.docs ?? []}
+      rowKey={(r) => r._id}
+      loading={isLoading}
+      emptyTitle="No stock movements yet"
+      emptyMessage="Purchases, sales, returns, transfers and manual adjustments will appear here."
+      toolbar={toolbar}
+      totalItems={data?.total ?? 0}
+      currentPage={page}
+      pageSize={pageSize}
+      onPageChange={setPage}
+      onPageSizeChange={setPageSize}
+    />
   );
 };
 

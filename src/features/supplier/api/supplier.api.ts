@@ -1,4 +1,5 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
+import { makeQueuedIoApi } from '@/shared/lib/queuedIo';
 import type { Supplier, SupplierPayment, SupplierType, SupplierStatus, SupplierContactPerson, SupplierMedicineRow, PaginatedResult } from '@/shared/types';
 
 export const listSuppliers = (params: { search?: string; page?: number; limit?: number; status?: SupplierStatus }) =>
@@ -121,3 +122,12 @@ export interface SupplierBulkImportResult {
 
 export const bulkImportSuppliers = (rows: SupplierBulkImportRow[]) =>
   unwrap<SupplierBulkImportResult>(apiClient.post('/suppliers/bulk-import', { rows }));
+
+/**
+ * Queued bulk import + export (BULK_DATA_UPLOAD / DATA_EXPORT). Supersedes
+ * bulkImportSuppliers above, which creates rows one at a time inside the
+ * request and only scales to a few hundred.
+ *
+ * Export filters: search, city, supplierType, status, isActive.
+ */
+export const supplierIo = makeQueuedIoApi('/suppliers', 'supplier');

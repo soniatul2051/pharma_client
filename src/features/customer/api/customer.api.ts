@@ -1,4 +1,5 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
+import { makeQueuedIoApi } from '@/shared/lib/queuedIo';
 import type {
   Customer,
   LedgerEntry,
@@ -110,100 +111,6 @@ export interface BulkImportResult {
 export const bulkImportCustomers = (rows: BulkImportRow[]) =>
   unwrap<BulkImportResult>(apiClient.post('/customers/bulk-import', { rows }));
 
-// ── Queued bulk upload ───────────────────────────────────────────────────────
-// Unlike bulkImportCustomers (synchronous, one create per row, only viable for
-// a few hundred rows), this hands the file to a BullMQ worker that upserts in
-// batches of 1000 on (businessId, phone) and returns a job id to poll.
-
-export interface BulkUploadQueued {
-  jobId: string;
-  queued: number;
-}
-
-/** Terminal states end polling; the rest mean the job is still in flight. */
-export type BulkUploadState =
-  | 'waiting'
-  | 'active'
-  | 'delayed'
-  | 'prioritized'
-  | 'paused'
-  | 'completed'
-  | 'failed'
-  | 'unknown';
-
-export interface BulkUploadResult {
-  event: string;
-  total: number;
-  created: number;
-  updated: number;
-  skipped: number;
-  batches: number;
-  durationMs: number;
-  /** Row-level write errors from MongoDB, capped server-side at 20. */
-  errors: string[];
-}
-
-export interface BulkUploadStatus {
-  id: string;
-  event: string;
-  state: BulkUploadState;
-  /** 0-100, only meaningful once the job is active. */
-  progress: number;
-  result: BulkUploadResult | null;
-  failedReason?: string;
-  processedOn?: number;
-  finishedOn?: number;
-}
-
-/**
- * Uploads the raw spreadsheet plus a column mapping keyed by the sheet's own
- * headers — `{ "Customer Name": "name", "Mobile No": "phone" }`. That direction
- * matches the server's ExcelMapper, which iterates the mapping as
- * [excelColumn, targetField] and supports dot-notation targets.
- *
- * The server extracts the rows, deletes the temp file, and queues the mapped
- * data — so a 50k-row import travels as one file rather than a JSON body of the
- * same size.
- *
- * Upload can take a while on a slow link, so this overrides the client's default
- * 15s timeout; the response returns as soon as the rows are queued.
- */
-export const bulkUploadCustomersFile = (
-  file: File,
-  mapping: Record<string, string>,
-  onUploadProgress?: (percent: number) => void,
-) => {
-  const form = new FormData();
-  form.append('file', file);
-  form.append('mapping', JSON.stringify(mapping));
-
-  return unwrap<BulkUploadQueued>(
-    apiClient.post('/customers/bulk', form, {
-      timeout: 120_000,
-      onUploadProgress: (e) => {
-        if (onUploadProgress && e.total) onUploadProgress(Math.round((e.loaded / e.total) * 100));
-      },
-    }),
-  );
-};
-
-/** Server-owned template, so its columns can't drift from what the importer accepts. */
-export const downloadCustomerBulkTemplate = async (format: 'excel' | 'csv' = 'excel') => {
-  const res = await apiClient.get('/customers/bulk/template', { params: { format }, responseType: 'blob' });
-  const url = URL.createObjectURL(res.data as Blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `customer-import-template.${format === 'csv' ? 'csv' : 'xlsx'}`;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
-export const getCustomerBulkUploadStatus = (jobId: string) =>
-  unwrap<BulkUploadStatus>(apiClient.get(`/customers/uploads/status/${jobId}`));
-
-export const cancelCustomerBulkUpload = (jobId: string) =>
-  unwrap<{ jobId: string }>(apiClient.delete(`/customers/uploads/status/${jobId}`));
-
 // FR-9.2: standalone medicine-category segmentation — distinct from the
 // ad-hoc spend/order/tag filter used inline when composing a campaign
 // (CampaignFormDrawer's segmentFilter).
@@ -236,3 +143,6 @@ export interface LoyaltyTierInfo {
 }
 
 export const getLoyaltyTiers = () => unwrap<LoyaltyTierInfo[]>(apiClient.get('/customers/loyalty-tiers'));
+
+/** Queued customer import + export, as the shared client. */
+export const customerIo = makeQueuedIoApi('/customers', 'customer');

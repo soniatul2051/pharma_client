@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Stethoscope, FileText, CalendarClock, X, Upload } from 'lucide-react';
+import { Plus, Stethoscope, FileText, CalendarClock, X, Upload, Download } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
@@ -15,6 +15,9 @@ import * as customerApi from '@/features/customer/api/customer.api';
 import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import * as doctorApi from '../api/doctor.api';
 import { DoctorFormDrawer } from './DoctorFormDrawer';
+import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
+import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { DOCTOR_IMPORT_FIELDS } from '../components/doctorImportFields';
 
 type Tab = 'doctors' | 'prescriptions' | 'refills';
 
@@ -22,6 +25,8 @@ export const DoctorsAndPrescriptions: React.FC = () => {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('prescriptions');
   const [formDoctor, setFormDoctor] = useState<Doctor | null | undefined>(undefined);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const { data: doctors, isLoading: doctorsLoading, refetch: refetchDoctors } = useQuery({
     queryKey: ['doctors'],
@@ -162,7 +167,15 @@ export const DoctorsAndPrescriptions: React.FC = () => {
       <PageHeader
         title="Doctors & Prescriptions"
         subtitle="Doctor directory, prescription uploads, and patient safety checks"
-        actions={tab === 'doctors' ? <Button icon={Plus} onClick={() => setFormDoctor(null)}>Add Doctor</Button> : undefined}
+        actions={
+          tab === 'doctors' ? (
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
+              <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Bulk Import</Button>
+              <Button icon={Plus} onClick={() => setFormDoctor(null)}>Add Doctor</Button>
+            </div>
+          ) : undefined
+        }
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
@@ -360,6 +373,32 @@ export const DoctorsAndPrescriptions: React.FC = () => {
             )}
           </div>
         </div>
+      )}
+
+      {importOpen && (
+        <QueuedImportModal
+          api={doctorApi.doctorIo}
+          title="Bulk Import Doctors"
+          queryKey="doctor-bulk-upload"
+          targetFields={DOCTOR_IMPORT_FIELDS}
+          matchingNote="Existing doctors are matched on registration number (or name where there is none) and left as they are, not duplicated."
+          skippedNote="Skipped rows were missing a name, or repeated a registration number already present in the file."
+          onClose={() => setImportOpen(false)}
+          onImported={() => {
+            refetchDoctors();
+            queryClient.invalidateQueries({ queryKey: ['doctors-for-select'] });
+          }}
+        />
+      )}
+
+      {exportOpen && (
+        <QueuedExportModal
+          api={doctorApi.doctorIo}
+          title="Export Doctors"
+          entityNoun="doctors"
+          queryKey="doctor-export"
+          onClose={() => setExportOpen(false)}
+        />
       )}
 
       {formDoctor !== undefined && (

@@ -40,7 +40,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <ShellHeader onMobileMenuOpen={() => setMobileOpen(true)} />
 
         <main className="flex-1 min-h-0 overflow-y-auto" style={{ background: 'var(--content-bg)' }}>
-          <div className="p-4 md:p-6 max-w-[100%] w-full mx-auto">{children}</div>
+          {/* h-full gives pages a definite height to resolve against, so a page
+              that wants to fill the viewport can do `h-full flex flex-col` and
+              let its table scroll internally instead of growing the page. It
+              costs nothing for pages that don't: content taller than the box
+              still overflows into <main>'s own scroll. */}
+          <div className="p-2 pb-1  max-w-[100%] w-full mx-auto h-full">{children}</div>
         </main>
       </div>
 

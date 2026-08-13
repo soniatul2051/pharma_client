@@ -1,6 +1,7 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Truck, Wallet, Upload, Gauge } from 'lucide-react';
+import { Plus, Truck, Wallet, Upload, Gauge, Download } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -13,7 +14,9 @@ import * as supplierApi from '../api/supplier.api';
 import type { VendorPerformanceRow } from '../api/supplier.api';
 import { SupplierFormDrawer } from './SupplierFormDrawer';
 import { SupplierDetailDrawer } from './SupplierDetailDrawer';
-import { SupplierBulkImportModal } from '../components/SupplierBulkImportModal';
+import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
+import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { SUPPLIER_IMPORT_FIELDS } from '../components/supplierImportFields';
 
 type Tab = 'all' | 'payables' | 'performance';
 
@@ -27,12 +30,16 @@ const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractio
 
 export const Suppliers: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
-  const [search, setSearch] = useState('');
+  // Seeded from ?q= so a global-search hit lands on the record rather than
+  // an unfiltered list — this app has no detail routes, only list pages.
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [statusFilter, setStatusFilter] = useState<SupplierStatus | ''>('');
   const [page, setPage] = useState(1);
   const [formSupplier, setFormSupplier] = useState<Supplier | null | undefined>(undefined);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['suppliers', search, statusFilter, page],
@@ -90,6 +97,7 @@ export const Suppliers: React.FC = () => {
         subtitle="Supplier master, purchase history, payments, and payables tracking"
         actions={
           <div className="flex items-center gap-2">
+            <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
             <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Bulk Import</Button>
             <Button icon={Plus} onClick={() => setFormSupplier(null)}>Add Supplier</Button>
           </div>
@@ -246,8 +254,32 @@ export const Suppliers: React.FC = () => {
 
       {detailId && <SupplierDetailDrawer supplierId={detailId} onClose={() => setDetailId(null)} />}
 
+      {exportOpen && (
+        <QueuedExportModal
+          api={supplierApi.supplierIo}
+          title="Export Suppliers"
+          entityNoun="suppliers"
+          queryKey="supplier-export"
+          params={{ search: search || undefined, status: statusFilter || undefined }}
+          filterNotes={[
+            ...(statusFilter ? [`Status: ${statusFilter}`] : []),
+            ...(search ? [`Filtered by your current search: \u201C${search}\u201D`] : []),
+          ]}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+
       {importOpen && (
-        <SupplierBulkImportModal onClose={() => setImportOpen(false)} onImported={refetch} />
+        <QueuedImportModal
+          api={supplierApi.supplierIo}
+          title="Bulk Import Suppliers"
+          queryKey="supplier-bulk-upload"
+          targetFields={SUPPLIER_IMPORT_FIELDS}
+          matchingNote="Existing suppliers are matched on phone (or name where there is none) and left as they are, not duplicated."
+          skippedNote="Skipped rows were missing a name, or repeated a phone number already present in the file."
+          onClose={() => setImportOpen(false)}
+          onImported={refetch}
+        />
       )}
     </div>
   );

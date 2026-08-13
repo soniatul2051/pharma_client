@@ -1,4 +1,5 @@
 import { apiClient, unwrap } from '@/shared/lib/apiClient';
+import { makeQueuedIoApi } from '@/shared/lib/queuedIo';
 import type {
   Medicine,
   Batch,
@@ -108,3 +109,15 @@ export interface StockLedgerParams {
 
 export const listStockLedger = (params: StockLedgerParams) =>
   unwrap<PaginatedResult<StockLedgerEntry>>(apiClient.get('/medicines/stock-ledger', { params }));
+
+/**
+ * Queued bulk import + export for batches (opening stock) — distinct from the
+ * medicine-master flow above: rows are stock, resolved to an existing medicine
+ * by MED code or name, and always held by a branch.
+ *
+ * Export filters: branchId (or 'all'), medicineId, expiringInDays, inStock, isActive.
+ */
+export const batchIo = makeQueuedIoApi('/medicines/batches', 'stock-batch');
+
+/** Queued medicine-master import + export, as the shared client. */
+export const medicineIo = makeQueuedIoApi('/medicines', 'medicine');

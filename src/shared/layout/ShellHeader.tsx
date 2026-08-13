@@ -1,10 +1,11 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Menu, Search } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { getBreadcrumbLabel, getNavigationLink } from '@/app/navigation';
 import { NotificationDropdown } from './NotificationDropdown';
 import { AccountDropdown } from './AccountDropdown';
 import { OfflineSyncBadge } from './OfflineSyncBadge';
+import { GlobalSearch } from '@/shared/components/GlobalSearch';
 
 interface Props {
   onMobileMenuOpen: () => void;
@@ -44,15 +45,8 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 ml-auto flex-shrink-0">
-        <div className="hidden sm:flex items-center rounded-lg border px-2.5 py-1.5 max-w-[200px]" style={{ background: 'var(--subtle)', borderColor: 'var(--border-soft)' }}>
-          <Search className="h-3.5 w-3.5 mr-2 shrink-0" style={{ color: 'var(--faint)' }} />
-          <input
-            type="text"
-            placeholder="Search..."
-            className="bg-transparent border-none outline-none w-full"
-            style={{ fontSize: 12, color: 'var(--body)' }}
-          />
-        </div>
+        {/* Replaces a decorative input that had no handler behind it. */}
+        <GlobalSearch />
 
         <OfflineSyncBadge />
         <NotificationDropdown />

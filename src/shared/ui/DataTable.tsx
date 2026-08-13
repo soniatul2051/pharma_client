@@ -294,7 +294,7 @@ export function DataTable<T>({
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={`${isSelected ? 'bg-indigo-50/60' : ''} ${
-                      onRowClick ? 'hover:bg-slate-50/80 cursor-pointer transition-colors' : 'hover:bg-slate-50/50 transition-colors'
+                      onRowClick ? 'hover:bg-slate-50/80 dark:hover:bg-(--card) cursor-pointer transition-colors' : 'hover:bg-slate-50/50 dark:hover:bg-(--card) transition-colors'
                     }`}
                   >
                     {selectable && (

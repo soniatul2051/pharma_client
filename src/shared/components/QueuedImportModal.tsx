@@ -1,53 +1,27 @@
+/**
+ * Queued spreadsheet import, for any module whose API was built with
+ * makeQueuedIoApi. Wraps ExcelMapper (file + column mapping) and then shows two
+ * distinct progress phases, because they measure different things:
+ *
+ *  1. Upload — bytes leaving the browser. The only phase the client can measure,
+ *     and on a slow link with a 25MB file it's most of the wait, so it gets its
+ *     own bar rather than a bare spinner that reads as a hang.
+ *  2. Import — the worker's own 0-100 as it writes in batches of 1,000, polled
+ *     from the job until it reaches a terminal state.
+ */
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, CheckCircle2, AlertTriangle, Loader2, XCircle } from 'lucide-react';
+import { Download, CheckCircle2, AlertTriangle, Loader2, XCircle, CloudUpload } from 'lucide-react';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { ExcelMapper, type TargetField, type ImportPayload } from '@/shared/components/ExcelMapper';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import * as customerApi from '../api/customer.api';
-import type { BulkUploadState } from '../api/customer.api';
+import { TERMINAL_JOB_STATES, type QueuedIoApi, type QueueJobState } from '@/shared/lib/queuedIo';
 
-/**
- * Target fields for the customer importer. Keys are the canonical names
- * handleCustomerImport reads in the worker; `aliases` are pre-normalised
- * (lowercase, alphanumerics only) extra header spellings for auto-matching.
- */
-const CUSTOMER_IMPORT_FIELDS: TargetField[] = [
-  { key: 'name', label: 'Name', required: true, aliases: ['customername', 'fullname', 'party'] },
-  { key: 'phone', label: 'Phone', required: true, aliases: ['mobile', 'customerphone', 'contact', 'contactno', 'phoneno', 'mobileno'] },
-
-  { key: 'email', label: 'Email', aliases: ['emailaddress', 'emailid', 'mail'] },
-  { key: 'altPhone', label: 'Alt Phone', aliases: ['alternatephone', 'alternatenumber', 'secondaryphone'] },
-  { key: 'whatsappNumber', label: 'WhatsApp', aliases: ['whatsapp', 'whatsappno'] },
-
-  { key: 'addressLine', label: 'Address', aliases: ['addressline', 'street', 'addressline1'] },
-  { key: 'city', label: 'City', aliases: ['town'] },
-  { key: 'state', label: 'State' },
-  { key: 'stateCode', label: 'State Code', aliases: ['gststatecode'] },
-  { key: 'pinCode', label: 'PIN Code', aliases: ['pincode', 'pin', 'zip', 'zipcode', 'postalcode'] },
-
-  { key: 'gender', label: 'Gender', hint: 'male / female / other', aliases: ['sex'] },
-  { key: 'dob', label: 'Date of Birth', aliases: ['dob', 'birthdate', 'birthday'] },
-  { key: 'anniversaryDate', label: 'Anniversary', aliases: ['anniversary'] },
-  { key: 'occupation', label: 'Occupation', aliases: ['profession'] },
-
-  { key: 'outstandingDue', label: 'Outstanding Due', hint: 'opening balance', aliases: ['outstanding', 'due', 'balance', 'openingbalance'] },
-  { key: 'creditLimit', label: 'Credit Limit', aliases: ['credit'] },
-  { key: 'loyaltyPoints', label: 'Loyalty Points', aliases: ['loyalty', 'points'] },
-  { key: 'isWholesale', label: 'Wholesale', hint: 'yes / no', aliases: ['iswholesale'] },
-  { key: 'gstNumber', label: 'GST Number', aliases: ['gstin', 'gst', 'gstno'] },
-  { key: 'panNumber', label: 'PAN Number', aliases: ['pan', 'panno'] },
-
-  { key: 'source', label: 'Source', hint: 'walk_in / referral / online', aliases: ['leadsource'] },
-  { key: 'notes', label: 'Notes', aliases: ['remarks', 'comment', 'comments'] },
-];
-
-const TERMINAL_STATES: BulkUploadState[] = ['completed', 'failed'];
 const POLL_INTERVAL_MS = 1000;
 
-const STATE_LABELS: Record<BulkUploadState, string> = {
+const STATE_LABELS: Record<QueueJobState, string> = {
   waiting: 'Queued — waiting for a worker',
   delayed: 'Queued — waiting for a worker',
   prioritized: 'Queued — waiting for a worker',
@@ -61,11 +35,38 @@ const STATE_LABELS: Record<BulkUploadState, string> = {
 const formatDuration = (ms: number) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
 
 interface Props {
+  api: QueuedIoApi;
+  /** Modal title, e.g. "Bulk Import Suppliers". */
+  title: string;
+  /** Unique key for the polling query — one per module. */
+  queryKey: string;
+  targetFields: TargetField[];
+  /** Explains how rows are matched and what "skipped" means for this entity. */
+  matchingNote: string;
+  skippedNote?: string;
+  /** Extra scalars the importer needs alongside the file, e.g. branchId. */
+  uploadParams?: Record<string, string | undefined>;
+  /** Rendered above the mapper — e.g. a branch selector the import requires. */
+  beforeMapper?: React.ReactNode;
+  /** Blocks submission when a required `beforeMapper` choice is missing. */
+  blockedReason?: string;
   onClose: () => void;
   onImported: () => void;
 }
 
-export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }) => {
+export const QueuedImportModal: React.FC<Props> = ({
+  api,
+  title,
+  queryKey,
+  targetFields,
+  matchingNote,
+  skippedNote,
+  uploadParams,
+  beforeMapper,
+  blockedReason,
+  onClose,
+  onImported,
+}) => {
   const [queueing, setQueueing] = useState(false);
   const [uploadPercent, setUploadPercent] = useState(0);
   const [queuedCount, setQueuedCount] = useState(0);
@@ -76,19 +77,18 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
   const [notified, setNotified] = useState(false);
 
   const { data: status, error: statusError } = useQuery({
-    queryKey: ['customer-bulk-upload', jobId],
-    queryFn: () => customerApi.getCustomerBulkUploadStatus(jobId!),
+    queryKey: [queryKey, jobId],
+    queryFn: () => api.getUploadStatus(jobId!),
     enabled: !!jobId,
-    // Stop polling the moment the job reaches a terminal state.
     refetchInterval: (query) =>
-      query.state.data && TERMINAL_STATES.includes(query.state.data.state) ? false : POLL_INTERVAL_MS,
+      query.state.data && TERMINAL_JOB_STATES.includes(query.state.data.state) ? false : POLL_INTERVAL_MS,
   });
 
   const state = status?.state;
-  const isRunning = !!jobId && !!state && !TERMINAL_STATES.includes(state);
+  const isRunning = !!jobId && !!state && !TERMINAL_JOB_STATES.includes(state);
   const result = status?.state === 'completed' ? status.result : null;
 
-  // Refresh the customer list once, as soon as the import lands. In an effect
+  // Refresh the parent list once, as soon as the import lands. In an effect
   // rather than inline, since onImported() invalidates queries on the parent —
   // doing that during render updates another component mid-render.
   React.useEffect(() => {
@@ -99,13 +99,17 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
   }, [status?.state, notified, onImported]);
 
   const handleImport = async ({ file, mapping }: ImportPayload) => {
+    if (blockedReason) {
+      setError(blockedReason);
+      return;
+    }
     setError('');
     setUploadPercent(0);
     setQueueing(true);
     try {
       // `mapping` is already keyed by sheet column — the exact shape the
       // server's ExcelMapper expects, so it goes over the wire untouched.
-      const { jobId: id, queued } = await customerApi.bulkUploadCustomersFile(file, mapping, setUploadPercent);
+      const { jobId: id, queued } = await api.uploadFile(file, mapping, setUploadPercent, uploadParams);
       setQueuedCount(queued);
       setJobId(id);
     } catch (err) {
@@ -119,7 +123,7 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
     if (!jobId) return;
     setCancelling(true);
     try {
-      await customerApi.cancelCustomerBulkUpload(jobId);
+      await api.cancelUpload(jobId);
       toast.success('Import cancellation requested.');
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not cancel the import.'));
@@ -129,11 +133,8 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
   };
 
   const downloadTemplate = async () => {
-    // Served by the API so the sample columns can't drift from what the
-    // importer accepts; headers match the field labels, so a file saved from
-    // this auto-maps end to end.
     try {
-      await customerApi.downloadCustomerBulkTemplate('excel');
+      await api.downloadTemplate('excel');
     } catch (err) {
       setError(apiErrorMessage(err, 'Could not download the template.'));
     }
@@ -162,7 +163,7 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
           </div>
           <p className="text-sm font-bold text-slate-800">Lost track of this import</p>
           <p className="text-xs text-slate-500">{apiErrorMessage(statusError, 'The job may have expired.')}</p>
-          <p className="text-xs text-slate-500">It may still be running — refresh the customer list in a moment.</p>
+          <p className="text-xs text-slate-500">It may still be running — refresh the list in a moment.</p>
         </div>
       );
     }
@@ -177,7 +178,7 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
           <p className="text-sm font-bold text-slate-800">{cancelled ? 'Import cancelled' : 'Import failed'}</p>
           <p className="text-xs text-slate-500">{status.failedReason || 'The worker reported an error.'}</p>
           {cancelled && (
-            <p className="text-xs text-slate-500">Rows written before you cancelled were kept — re-uploading the same file is safe, it updates rather than duplicates.</p>
+            <p className="text-xs text-slate-500">Rows written before you cancelled were kept — re-uploading the same file is safe.</p>
           )}
         </div>
       );
@@ -208,10 +209,8 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
             ))}
           </div>
 
-          {result.skipped > 0 && (
-            <p className="text-[11px] text-slate-500 text-center">
-              Skipped rows were missing a name or phone, or repeated a phone number already in the file.
-            </p>
+          {result.skipped > 0 && skippedNote && (
+            <p className="text-[11px] text-slate-500 text-center">{skippedNote}</p>
           )}
 
           {result.errors.length > 0 && (
@@ -225,7 +224,6 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
       );
     }
 
-    // Queued or actively writing
     const progress = status?.progress ?? 0;
     const active = status?.state === 'active';
     return (
@@ -244,7 +242,7 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
           </div>
           <div className="flex justify-between text-[11px] font-semibold text-slate-400">
             <span>{queuedCount > 0 ? `${queuedCount.toLocaleString()} rows` : ''}</span>
-            <span>{active ? `${progress}%` : '—'}</span>
+            <span className="tabular-nums">{active ? `${progress}%` : '—'}</span>
           </div>
         </div>
 
@@ -256,18 +254,18 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
   };
 
   return (
-    <Modal title="Bulk Import Customers" onClose={onClose} widthClass="max-w-2xl" footer={renderFooter()}>
+    <Modal title={title} onClose={onClose} widthClass="max-w-2xl" footer={renderFooter()}>
       {jobId ? (
         renderJobView()
       ) : (
         <div className="space-y-3">
+          {beforeMapper}
+
           <ExcelMapper
-            targetFields={CUSTOMER_IMPORT_FIELDS}
+            targetFields={targetFields}
             onSubmit={handleImport}
             submitting={queueing}
-            submitLabel={
-              queueing && uploadPercent > 0 && uploadPercent < 100 ? `Uploading ${uploadPercent}%` : 'Upload & Import'
-            }
+            submitLabel={uploadPercent > 0 && uploadPercent < 100 ? `Uploading ${uploadPercent}%` : 'Upload & Import'}
             footerSlot={
               <button
                 type="button"
@@ -278,9 +276,29 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
               </button>
             }
           />
+
+          {/* Phase 1 of 2 — see the file header. Replaced by the job's own
+              progress once the server takes over. */}
+          {queueing && (
+            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 px-3.5 py-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold">
+                <span className="flex items-center gap-1.5 text-indigo-700">
+                  <CloudUpload className="h-3.5 w-3.5" />
+                  {uploadPercent >= 100 ? 'Reading rows on the server…' : 'Uploading file'}
+                </span>
+                <span className="text-indigo-600 tabular-nums">{uploadPercent}%</span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-indigo-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-indigo-500 transition-[width] duration-200 ease-out ${uploadPercent >= 100 ? 'animate-pulse' : ''}`}
+                  style={{ width: `${Math.max(uploadPercent, 2)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
           <p className="text-[11px] text-slate-400">
-            Only mapped columns are imported. Existing customers are matched on phone and updated, not duplicated.
-            Dates, numbers and yes/no values are parsed by the server.
+            Only mapped columns are imported. {matchingNote} Numbers, dates and yes/no values are parsed by the server.
           </p>
           {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
         </div>
@@ -289,4 +307,4 @@ export const CustomerBulkImportModal: React.FC<Props> = ({ onClose, onImported }
   );
 };
 
-export default CustomerBulkImportModal;
+export default QueuedImportModal;

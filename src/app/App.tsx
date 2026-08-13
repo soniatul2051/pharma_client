@@ -1,15 +1,24 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './queryClient';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { AppShell } from '@/shared/layout/AppShell';
-import { ToastContainer } from '@/shared/ui';
+// Imported from its own module, not the '@/shared/ui' barrel: the barrel
+// re-exports RowActionsMenu, so pulling one component from it dragged
+// framer-motion into the entry chunk for every first paint.
+import { ToastContainer } from '@/shared/ui/ToastContainer';
 import { AUTH_ROUTES, PROTECTED_ROUTES } from '@/app/routes';
 import { bootstrapSession } from '@/features/auth/api/session';
 import { IdleSessionMonitor } from '@/features/auth/components/IdleSessionMonitor';
 import { RealtimeProvider } from './RealtimeProvider';
-import { SupplierPortalApp } from '@/features/supplier-portal/SupplierPortalApp';
+
+// A separate auth surface and layout tree of its own — never needed by a staff
+// session, so it stays out of the main bundle entirely.
+const SupplierPortalApp = lazy(() =>
+  import('@/features/supplier-portal/SupplierPortalApp').then((m) => ({ default: m.SupplierPortalApp })),
+);
+
 
 // Restores a session from a persisted access token before the router
 // renders, so a page refresh doesn't bounce a logged-in user to /login.
@@ -48,10 +57,24 @@ const AuthRouteGuard: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+/**
+ * Shown while a route's chunk is in flight. Deliberately minimal and inside
+ * AppShell, so the sidebar and header stay put and only the content area
+ * swaps — a full-screen spinner between pages would read as a page reload and
+ * feel worse than the single bundle this replaced.
+ */
+const RouteFallback: React.FC = () => (
+  <div className="flex items-center justify-center py-24" role="status" aria-label="Loading page">
+    <span className="h-6 w-6 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
+  </div>
+);
+
 const LayoutWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <AuthGuard>
     <IdleSessionMonitor />
-    <AppShell>{children}</AppShell>
+    <AppShell>
+      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+    </AppShell>
   </AuthGuard>
 );
 
@@ -64,7 +87,15 @@ export const App: React.FC = () => {
       <BrowserRouter>
         <Routes>
           {AUTH_ROUTES.map((route) => (
-            <Route key={route.path} path={route.path} element={<AuthRouteGuard>{route.element}</AuthRouteGuard>} />
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <AuthRouteGuard>
+                  <Suspense fallback={<SessionLoadingScreen />}>{route.element}</Suspense>
+                </AuthRouteGuard>
+              }
+            />
           ))}
 
           {PROTECTED_ROUTES.map((route) => (
@@ -73,7 +104,14 @@ export const App: React.FC = () => {
 
           {/* FR-6.7: supplier self-service portal — its own auth surface,
               deliberately outside AuthGuard/AppShell (see SupplierPortalApp.tsx). */}
-          <Route path="/supplier-portal/*" element={<SupplierPortalApp />} />
+          <Route
+            path="/supplier-portal/*"
+            element={
+              <Suspense fallback={<SessionLoadingScreen />}>
+                <SupplierPortalApp />
+              </Suspense>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

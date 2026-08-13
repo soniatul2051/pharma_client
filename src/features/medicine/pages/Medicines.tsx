@@ -1,6 +1,7 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, ScrollText, BellRing } from 'lucide-react';
+import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, Download, ScrollText, BellRing, Layers, FilterX } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -20,7 +21,11 @@ import { MedicineFormDrawer } from './MedicineFormDrawer';
 import { BatchesDrawer } from './BatchesDrawer';
 import { StockLedgerTab } from './StockLedgerTab';
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
-import { MedicineBulkImportModal } from '../components/MedicineBulkImportModal';
+import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
+import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { MenuButton } from '@/shared/ui/MenuButton';
+import { MEDICINE_IMPORT_FIELDS } from '../components/medicineImportFields';
+import { BATCH_IMPORT_FIELDS } from '../components/batchImportFields';
 
 type Tab = 'all' | 'low-stock' | 'expiring' | 'ledger';
 
@@ -39,7 +44,10 @@ export const Medicines: React.FC = () => {
   const canUpdate = hasPermission('medicine_management', 'update');
   const canDelete = hasPermission('medicine_management', 'delete');
   const [tab, setTab] = useState<Tab>('all');
-  const [search, setSearch] = useState('');
+  // Seeded from ?q= so a global-search hit lands on the record rather than
+  // an unfiltered list — this app has no detail routes, only list pages.
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [formMedicine, setFormMedicine] = useState<Medicine | null | undefined>(undefined);
@@ -47,7 +55,9 @@ export const Medicines: React.FC = () => {
   const [barcodeFor, setBarcodeFor] = useState<Medicine | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  // Two datasets live on this page — the medicine master and the stock
+  // batches held against it — and each supports import and export.
+  const [ioModal, setIoModal] = useState<'import-medicines' | 'export-medicines' | 'import-batches' | 'export-batches' | null>(null);
   const [notifying, setNotifying] = useState<'low-stock' | 'expiring' | null>(null);
 
   const handleNotify = async (kind: 'low-stock' | 'expiring') => {
@@ -145,21 +155,40 @@ export const Medicines: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-5">
+    // Fills the viewport instead of growing past it — see Invoices.tsx. The tab
+    // panels below each take the remaining height and scroll internally.
+    <div className="h-full flex flex-col gap-5 min-h-0">
       <PageHeader
         title="Medicines"
         subtitle="Medicine master, batches, and stock alerts"
         actions={
-          canCreate && (
-            <div className="flex items-center gap-2">
-              <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>
-                Bulk Import
-              </Button>
-              <Button icon={Plus} onClick={() => setFormMedicine(null)}>
-                Add Medicine
-              </Button>
-            </div>
-          )
+          // Export only reads, so it isn't gated behind create the way
+          // importing and adding are.
+          <div className="flex items-center gap-2">
+            <MenuButton
+              label="Export"
+              icon={Download}
+              items={[
+                { label: 'Medicine master', hint: 'Catalogue, prices, GST, schedule', icon: Pill, onClick: () => setIoModal('export-medicines') },
+                { label: 'Stock batches', hint: 'Batch no, expiry, quantity on hand', icon: Layers, onClick: () => setIoModal('export-batches') },
+              ]}
+            />
+            {canCreate && (
+              <>
+                <MenuButton
+                  label="Bulk Import"
+                  icon={Upload}
+                  items={[
+                    { label: 'Medicine master', hint: 'Add or update medicines', icon: Pill, onClick: () => setIoModal('import-medicines') },
+                    { label: 'Stock batches', hint: 'Opening stock for this branch', icon: Layers, onClick: () => setIoModal('import-batches') },
+                  ]}
+                />
+                <Button icon={Plus} onClick={() => setFormMedicine(null)}>
+                  Add Medicine
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -184,36 +213,55 @@ export const Medicines: React.FC = () => {
       </div>
 
       {tab === 'all' && (
-        <>
-          <SearchInput
-            value={search}
-            onChange={(v) => {
-              setSearch(v);
-              setPage(1);
-            }}
-            placeholder="Search by name, generic name, manufacturer, barcode…"
-          />
-          <DataTable
-            columns={columns}
-            data={data?.docs ?? []}
-            rowKey={(m) => m._id}
-            loading={isLoading}
-            emptyTitle="No medicines yet"
-            emptyMessage="Add your first medicine to start tracking inventory."
-            onRowClick={(m) => setBatchesFor(m)}
-            // Built-in footer: passing onPageSizeChange is what surfaces the
-            // rows-per-page select. It resets to page 1 on change itself.
-            totalItems={data?.total ?? 0}
-            currentPage={page}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={setPageSize}
-          />
-        </>
+        <DataTable
+          className="flex-1 min-h-0"
+          columns={columns}
+          data={data?.docs ?? []}
+          rowKey={(m) => m._id}
+          loading={isLoading}
+          emptyTitle="No medicines yet"
+          emptyMessage="Add your first medicine to start tracking inventory."
+          onRowClick={(m) => setBatchesFor(m)}
+          // Search sits in the table's own toolbar rather than floating above
+          // it, so the control lives inside the card it acts on. Bounded width
+          // rather than flex-1 — letting it grow strands it across the row and
+          // leaves nowhere for a filter to sit beside it later.
+          toolbar={
+            <>
+              <div className="w-full sm:w-80 shrink-0">
+                <SearchInput
+                  value={search}
+                  onChange={(v) => {
+                    setSearch(v);
+                    setPage(1);
+                  }}
+                  placeholder="Search by name, generic name, manufacturer, barcode…"
+                />
+              </div>
+              {search && (
+                <Button variant="secondary" size="sm" icon={FilterX} onClick={() => { setSearch(''); setPage(1); }}>
+                  Clear
+                </Button>
+              )}
+              <span className="ml-auto text-xs hidden sm:inline" style={{ color: 'var(--faint)' }}>
+                {data ? `${data.total.toLocaleString()} medicine${data.total === 1 ? '' : 's'}` : ''}
+              </span>
+            </>
+          }
+          // Built-in footer: passing onPageSizeChange is what surfaces the
+          // rows-per-page select. It resets to page 1 on change itself.
+          totalItems={data?.total ?? 0}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       )}
 
       {tab === 'low-stock' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        // flex-1/min-h-0 so a long list scrolls inside the card rather than
+        // overflowing the viewport-height page it now sits in.
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex-1 min-h-0 flex flex-col">
           {!!lowStock?.length && (
             <div className="flex justify-end px-4 pt-4">
               <Button size="sm" variant="secondary" icon={BellRing} loading={notifying === 'low-stock'} onClick={() => handleNotify('low-stock')}>
@@ -221,7 +269,7 @@ export const Medicines: React.FC = () => {
               </Button>
             </div>
           )}
-          <div className="overflow-x-auto">
+          <div className="overflow-auto flex-1 min-h-0">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
@@ -259,7 +307,7 @@ export const Medicines: React.FC = () => {
       )}
 
       {tab === 'expiring' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex-1 min-h-0 flex flex-col">
           {!!expiring?.length && (
             <div className="flex justify-end px-4 pt-4">
               <Button size="sm" variant="secondary" icon={BellRing} loading={notifying === 'expiring'} onClick={() => handleNotify('expiring')}>
@@ -267,7 +315,7 @@ export const Medicines: React.FC = () => {
               </Button>
             </div>
           )}
-          <div className="overflow-x-auto">
+          <div className="overflow-auto flex-1 min-h-0">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
@@ -307,7 +355,14 @@ export const Medicines: React.FC = () => {
         </div>
       )}
 
-      {tab === 'ledger' && <StockLedgerTab />}
+      {tab === 'ledger' && (
+        // No overflow here — StockLedgerTab is a DataTable in scroll mode and
+        // scrolls its own body. A scrolling wrapper on top would give two
+        // nested scrollbars and detach the sticky header from the viewport.
+        <div className="flex-1 min-h-0">
+          <StockLedgerTab />
+        </div>
+      )}
 
       {formMedicine !== undefined && (
         <MedicineFormDrawer
@@ -345,10 +400,57 @@ export const Medicines: React.FC = () => {
         />
       )}
 
-      {importOpen && (
-        <MedicineBulkImportModal
-          onClose={() => setImportOpen(false)}
+      {ioModal === 'import-medicines' && (
+        <QueuedImportModal
+          api={medicineApi.medicineIo}
+          title="Bulk Import Medicines"
+          queryKey="medicine-bulk-upload"
+          targetFields={MEDICINE_IMPORT_FIELDS}
+          matchingNote="Existing medicines are matched on barcode (or name + manufacturer) and left as they are, not duplicated."
+          skippedNote="Skipped rows were missing a name, or repeated a barcode already present in the file."
+          onClose={() => setIoModal(null)}
           onImported={refetch}
+        />
+      )}
+
+      {ioModal === 'export-medicines' && (
+        <QueuedExportModal
+          api={medicineApi.medicineIo}
+          title="Export Medicines"
+          entityNoun="medicines"
+          queryKey="medicine-export"
+          params={search ? { search } : undefined}
+          filterNotes={search ? [`Filtered by your current search: \u201C${search}\u201D`] : undefined}
+          onClose={() => setIoModal(null)}
+        />
+      )}
+
+      {ioModal === 'import-batches' && (
+        <QueuedImportModal
+          api={medicineApi.batchIo}
+          title="Import Opening Stock"
+          queryKey="batch-bulk-upload"
+          targetFields={BATCH_IMPORT_FIELDS}
+          uploadParams={{ branchId: activeBranchId ?? undefined }}
+          blockedReason={activeBranchId ? undefined : 'Select a branch first — stock is always held by a branch.'}
+          matchingNote="Every row must match a medicine that already exists, by code or exact name. Re-running the same file is a no-op rather than doubling stock."
+          skippedNote="Skipped rows had no matching medicine, or were missing a batch no, expiry, price or quantity."
+          onClose={() => setIoModal(null)}
+          onImported={refetch}
+        />
+      )}
+
+      {ioModal === 'export-batches' && (
+        <QueuedExportModal
+          api={medicineApi.batchIo}
+          title="Export Stock Batches"
+          entityNoun="batches"
+          queryKey="batch-export"
+          params={{ branchId: activeBranchId ?? 'all' }}
+          filterNotes={[
+            activeBranchId ? 'Stock for your active branch only.' : 'Stock across all branches.',
+          ]}
+          onClose={() => setIoModal(null)}
         />
       )}
     </div>

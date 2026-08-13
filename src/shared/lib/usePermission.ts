@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from 'react';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { Role } from '@/shared/types';
 
@@ -20,13 +21,33 @@ export function usePermission() {
   const permissions = currentUser?.permissions;
   const isPermissionActive = isBypassRole || currentUser?.permissionIsActive !== false;
 
-  const hasPermission = (resource: string, action: string): boolean => {
-    if (isBypassRole) return true;
-    if (!isPermissionActive) return false;
-    if (permissions === undefined) return true;
-    const match = permissions.find((p) => p.resource === resource);
-    return match?.actions.includes(action) ?? false;
-  };
+  /**
+   * Memoised deliberately. This used to be a plain function, so every render of
+   * every consumer produced a new reference — which is invisible until someone
+   * puts it (or a memo derived from it) in a dependency array. Then the deps
+   * change on every render, the effect re-runs, its setState triggers another
+   * render, and the cycle repeats: a render loop that, in GlobalSearch, re-fired
+   * every category's API call indefinitely.
+   *
+   * The deps are all primitives or a reference straight off the session store,
+   * so this stays stable until the user's permissions actually change.
+   */
+  const hasPermission = useCallback(
+    (resource: string, action: string): boolean => {
+      if (isBypassRole) return true;
+      if (!isPermissionActive) return false;
+      if (permissions === undefined) return true;
+      const match = permissions.find((p) => p.resource === resource);
+      return match?.actions.includes(action) ?? false;
+    },
+    [isBypassRole, isPermissionActive, permissions],
+  );
 
-  return { hasPermission, isPermissionActive, permissions: permissions ?? [] };
+  // The object itself is memoised too — destructuring hides it, but a fresh
+  // object each render is the same footgun for anyone who depends on the whole
+  // return value, and `permissions ?? []` would allocate a new array regardless.
+  return useMemo(
+    () => ({ hasPermission, isPermissionActive, permissions: permissions ?? [] }),
+    [hasPermission, isPermissionActive, permissions],
+  );
 }

@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Pill, X } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { getGroupedVisibleLinks, type NavigationLink } from '@/app/navigation';
+import { prefetchRoute } from '@/app/routes';
 import { Tooltip } from '../ui/Tooltip';
 import { ALL_OPTIONAL_MODULES } from '@/shared/types';
 import { usePermission } from '@/shared/lib/usePermission';
@@ -156,6 +157,14 @@ function NavEntry({ link, collapsed, active }: { link: NavigationLink; collapsed
       <NavLink
         to={link.path}
         end={link.path === '/'}
+        // Every page is a separate chunk now, so a cold click would pay a
+        // network round trip before anything renders. Pointing at the link is
+        // a reliable signal of intent and buys enough time to fetch and parse
+        // it, which is what keeps the split from feeling slower than the one
+        // big bundle. onFocus covers keyboard navigation; repeat calls are
+        // free once the module is cached.
+        onMouseEnter={() => prefetchRoute(link.path)}
+        onFocus={() => prefetchRoute(link.path)}
         className={`relative flex items-center rounded-[7px] py-1.5 px-2 mb-px w-full no-underline transition-colors ${
           collapsed ? 'justify-center gap-0' : 'justify-start gap-2.5'
         } ${active ? 'bg-[var(--indigo-active)]' : 'bg-transparent hover:bg-[var(--subtle)]'}`}
