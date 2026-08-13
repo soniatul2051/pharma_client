@@ -134,7 +134,7 @@ export function DataTable<T>({
 
   return (
     <div
-      className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${
+      className={`bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden ${
         scrollable ? `flex flex-col ${className}` : ''
       }`}
     >

@@ -12,7 +12,6 @@ import {
   FileType,
   FilterX,
 } from "lucide-react";
-import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
 import { Button } from "@/shared/ui/Button";
@@ -219,7 +218,7 @@ export const Invoices: React.FC = () => {
     },
     {
       key: "actions",
-      header: "",
+      header: "Action",
       render: (i) => (
         <div
           className="flex items-center gap-1.5"
@@ -270,7 +269,7 @@ export const Invoices: React.FC = () => {
     // Fills the viewport instead of growing past it: the header stays put and
     // the table body scrolls internally, so the page itself never scrolls.
     <div className="h-full flex flex-col gap-5 min-h-0">
-      <PageHeader
+      {/* <PageHeader
         title="Invoices"
         subtitle="All completed sales for the active branch"
         actions={
@@ -288,7 +287,7 @@ export const Invoices: React.FC = () => {
             </Link>
           </div>
         }
-      />
+      /> */}
 
       <DataTable
         // flex-1 + min-h-0 is what bounds the card; DataTable turns any
@@ -304,10 +303,12 @@ export const Invoices: React.FC = () => {
         // Filters live in the table's own toolbar rather than floating above
         // it, so the controls sit inside the card they act on.
         toolbar={
-          <>
+          <div className="flex items-center justify-between w-full">
             {/* Bounded rather than flex-1: letting the search grow pushed the
                 filters out to the far edge of the toolbar, away from the box
                 they refine. Full width on mobile so it wraps to its own line. */}
+                <div className=" flex items-center gap-2">
+
             <div className="w-full sm:w-72 shrink-0">
               <SearchInput
                 value={search}
@@ -346,7 +347,6 @@ export const Invoices: React.FC = () => {
                 <option value="lastmonth">Last Month</option>
                 <option value="custom">Custom Range</option>
               </Select>
-            </div>
             {datePreset === "custom" && (
               <>
                 <input
@@ -392,7 +392,22 @@ export const Invoices: React.FC = () => {
                 Clear
               </Button>
             )}
-          </>
+            </div>
+             <div className="flex items-center gap-2">
+                </div>
+            <Button
+              variant="secondary"
+              icon={Upload}
+              onClick={() => setImportOpen(true)}
+            >
+              Import
+            </Button>
+            <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
+            <Link to="/billing">
+              <Button icon={Plus}>New Sale</Button>
+            </Link>
+          </div>
+          </div>
         }
         // Built-in footer: passing onPageSizeChange is what surfaces the
         // rows-per-page select, replacing the separate <Pagination /> below.
