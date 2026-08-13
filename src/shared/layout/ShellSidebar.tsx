@@ -25,7 +25,7 @@ export const ShellSidebar: React.FC<Props> = ({ collapsed, onToggle, mobileOpen,
   return (
     <>
       <aside
-        className="hidden md:flex flex-col select-none flex-shrink-0 h-screen overflow-hidden transition-all duration-200 ease-in-out"
+        className="hidden md:flex flex-col select-none shrink-0 h-screen overflow-hidden transition-all duration-200 ease-in-out"
         style={{ width: collapsed ? SIDEBAR_W_COLLAPSED : SIDEBAR_W_EXPANDED, background: 'var(--sidebar-bg)', borderRight: '1px solid var(--border-soft)' }}
       >
         <SidebarInner collapsed={collapsed} onToggle={onToggle} />
@@ -58,14 +58,14 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
   return (
     <div className="flex flex-col h-full" style={{ padding: '14px 10px' }}>
       {/* Brand row */}
-      <div className="flex items-center justify-center flex-shrink-0" style={{ gap: 8, minHeight: 30, marginBottom: 10 }}>
+      <div className="flex items-center justify-center shrink-0" style={{ gap: 8, minHeight: 30, marginBottom: 10 }}>
         <button
           type="button"
           onClick={logoIsToggle ? onToggle : undefined}
           onMouseEnter={() => logoIsToggle && setLogoHovered(true)}
           onMouseLeave={() => setLogoHovered(false)}
           tabIndex={logoIsToggle ? 0 : -1}
-          className="flex-shrink-0 flex items-center justify-center font-bold text-white"
+          className="shrink-0 flex items-center justify-center font-bold text-white"
           style={{
             width: 30, height: 30, borderRadius: 8, background: 'var(--indigo-600)',
             border: 'none', padding: 0, position: 'relative', cursor: logoIsToggle ? 'pointer' : 'default',
@@ -89,7 +89,7 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
         {!collapsed && (
           <button
             onClick={onToggle}
-            className="flex-shrink-0 flex items-center justify-center transition-colors hover:bg-[var(--subtle)]"
+            className="shrink-0 flex items-center justify-center transition-colors hover:bg-(--subtle)"
             style={{ width: 26, height: 26, borderRadius: 6, border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--faint)' }}
             aria-label={isMobile ? 'Close menu' : 'Collapse sidebar'}
           >
@@ -100,7 +100,7 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
 
       {/* Business name */}
       {!collapsed && business && (
-        <div className="flex-shrink-0 truncate" style={{ marginBottom: 16, fontSize: 11, fontWeight: 600, color: 'var(--faint)', padding: '0 4px' }}>
+        <div className="shrink-0 truncate" style={{ marginBottom: 16, fontSize: 11, fontWeight: 600, color: 'var(--faint)', padding: '0 4px' }}>
           {business.businessName}
         </div>
       )}
@@ -131,7 +131,7 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
 
       {/* User pill */}
       {currentUser && (
-        <div className="flex-shrink-0 flex items-center gap-2 mt-2 pt-3" style={{ borderTop: '1px solid var(--border-faint)', justifyContent: collapsed ? 'center' : 'flex-start' }}>
+        <div className="shrink-0 flex items-center gap-2 mt-2 pt-3" style={{ borderTop: '1px solid var(--border-faint)', justifyContent: collapsed ? 'center' : 'flex-start' }}>
           <UserAvatar name={currentUser.name} />
           {!collapsed && (
             <div className="min-w-0">
@@ -167,13 +167,13 @@ function NavEntry({ link, collapsed, active }: { link: NavigationLink; collapsed
         onFocus={() => prefetchRoute(link.path)}
         className={`relative flex items-center rounded-[7px] py-1.5 px-2 mb-px w-full no-underline transition-colors ${
           collapsed ? 'justify-center gap-0' : 'justify-start gap-2.5'
-        } ${active ? 'bg-[var(--indigo-active)]' : 'bg-transparent hover:bg-[var(--subtle)]'}`}
+        } ${active ? 'bg-(--indigo-active)' : 'bg-transparent hover:bg-(--subtle)'}`}
       >
         {active && (
-          <span className="absolute left-0 top-1 bottom-1 w-[3px] rounded-sm" style={{ background: 'var(--indigo-600)' }} />
+          <span className="absolute left-0 top-1 bottom-1 w-0.75 rounded-sm" style={{ background: 'var(--indigo-600)' }} />
         )}
         <span className="shrink-0 flex" style={{ color: active ? 'var(--indigo-600)' : 'var(--muted-text)' }}>
-          <Icon className="h-[18px] w-[18px]" />
+          <Icon className="h-4.5 w-4.5" />
         </span>
         {!collapsed && (
           <span
@@ -192,7 +192,7 @@ function UserAvatar({ name }: { name: string }) {
   const initials = name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
     <div
-      className="flex-shrink-0 flex items-center justify-center rounded-full overflow-hidden"
+      className="shrink-0 flex items-center justify-center rounded-full overflow-hidden"
       style={{ width: 28, height: 28, background: 'var(--indigo-tint2)', color: 'var(--indigo-600)', fontSize: 10, fontWeight: 700 }}
     >
       {initials || <ChevronRight size={12} />}

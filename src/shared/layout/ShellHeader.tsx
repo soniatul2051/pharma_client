@@ -23,12 +23,12 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
 
   return (
     <header
-      className="flex-shrink-0 select-none flex items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-[22px]"
+      className="shrink-0 select-none flex items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-5.5"
       style={{ height: 60, background: 'var(--surface)', borderBottom: '1px solid var(--border-soft)' }}
     >
       <button
         onClick={onMobileMenuOpen}
-        className="md:hidden flex-shrink-0"
+        className="md:hidden shrink-0"
         style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--secondary)' }}
         aria-label="Menu"
       >
@@ -44,7 +44,7 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 ml-auto flex-shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 ml-auto shrink-0">
         {/* Replaces a decorative input that had no handler behind it. */}
         <GlobalSearch />
 

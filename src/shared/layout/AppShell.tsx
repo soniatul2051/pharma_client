@@ -45,7 +45,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               let its table scroll internally instead of growing the page. It
               costs nothing for pages that don't: content taller than the box
               still overflows into <main>'s own scroll. */}
-          <div className="p-2 pb-1  max-w-[100%] w-full mx-auto h-full">{children}</div>
+          <div className="p-2 pb-1  max-w-full w-full mx-auto h-full">{children}</div>
         </main>
       </div>
 
