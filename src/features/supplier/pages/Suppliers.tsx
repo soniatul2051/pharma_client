@@ -5,7 +5,6 @@ import { Plus, Truck, Wallet, Upload, Gauge, Download } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
-import { Pagination } from '@/shared/ui/Pagination';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -36,14 +35,15 @@ export const Suppliers: React.FC = () => {
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [statusFilter, setStatusFilter] = useState<SupplierStatus | ''>('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [formSupplier, setFormSupplier] = useState<Supplier | null | undefined>(undefined);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['suppliers', search, statusFilter, page],
-    queryFn: () => supplierApi.listSuppliers({ search: search || undefined, status: statusFilter || undefined, page, limit: 20 }),
+    queryKey: ['suppliers', search, statusFilter, page, pageSize],
+    queryFn: () => supplierApi.listSuppliers({ search: search || undefined, status: statusFilter || undefined, page, limit: pageSize }),
     enabled: tab === 'all',
   });
 
@@ -90,21 +90,26 @@ export const Suppliers: React.FC = () => {
     },
   ];
 
+  // Actions live in each tab's toolbar rather than the page header, so they
+  // stay with the table they act on.
+  const actions = (
+    <div className="ml-auto flex items-center gap-2">
+      <Button variant="secondary" size="sm" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
+      <Button variant="secondary" size="sm" icon={Upload} onClick={() => setImportOpen(true)}>Bulk Import</Button>
+      <Button size="sm" icon={Plus} onClick={() => setFormSupplier(null)}>Add Supplier</Button>
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
-      <PageHeader
+    // Fills the viewport instead of growing past it: the tab strip stays put
+    // and each tab's table scrolls internally, so the page never scrolls.
+    <div className="h-full flex flex-col gap-2 min-h-0">
+      {/* <PageHeader
         title="Suppliers"
         subtitle="Supplier master, purchase history, payments, and payables tracking"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
-            <Button variant="secondary" icon={Upload} onClick={() => setImportOpen(true)}>Bulk Import</Button>
-            <Button icon={Plus} onClick={() => setFormSupplier(null)}>Add Supplier</Button>
-          </div>
-        }
-      />
+      /> */}
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200">
+      <div className="flex items-center gap-1.5 border-b border-slate-200 shrink-0">
         {([['all', 'All Suppliers', Truck], ['payables', 'Payables', Wallet], ['performance', 'Performance', Gauge]] as const).map(([key, label, Icon]) => (
           <button
             key={key}
@@ -120,43 +125,70 @@ export const Suppliers: React.FC = () => {
       </div>
 
       {tab === 'all' && (
-        <>
-          <div className="flex items-center gap-2 flex-wrap">
-            <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, brand, or GSTIN…" className="max-w-xs" />
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                onClick={() => { setStatusFilter(''); setPage(1); }}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${statusFilter === '' ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-500 bg-white'}`}
-              >
-                All
-              </button>
-              {Object.values(SupplierStatus).map((s) => (
+        <DataTable
+          className="flex-1 min-h-0"
+          columns={columns}
+          data={data?.docs ?? []}
+          rowKey={(s) => s._id}
+          loading={isLoading}
+          emptyTitle="No suppliers yet"
+          emptyMessage="Add your first supplier to start creating purchase orders."
+          onRowClick={(s) => setDetailId(s._id)}
+          toolbar={
+            <>
+              <div className="w-full sm:w-72 shrink-0">
+                <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search by name, brand, or GSTIN…" />
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
-                  key={s}
-                  onClick={() => { setStatusFilter(s); setPage(1); }}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${statusFilter === s ? 'border-indigo-300 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-500 bg-white'}`}
+                  type="button"
+                  onClick={() => { setStatusFilter(''); setPage(1); }}
+                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors"
+                  style={{
+                    background: statusFilter === '' ? 'var(--indigo-active)' : 'var(--subtle)',
+                    borderColor: statusFilter === '' ? 'var(--indigo-border)' : 'var(--border)',
+                    color: statusFilter === '' ? 'var(--indigo-text)' : 'var(--muted-text)',
+                  }}
                 >
-                  {SUPPLIER_STATUS_LABELS[s]}
+                  All
                 </button>
-              ))}
-            </div>
-          </div>
-          <DataTable
-            columns={columns}
-            data={data?.docs ?? []}
-            rowKey={(s) => s._id}
-            loading={isLoading}
-            emptyTitle="No suppliers yet"
-            emptyMessage="Add your first supplier to start creating purchase orders."
-            onRowClick={(s) => setDetailId(s._id)}
-          />
-          {data && <Pagination currentPage={data.currentPage} totalPages={data.totalPages} total={data.total} pageLimit={data.pageLimit} onPageChange={setPage} />}
-        </>
+                {Object.values(SupplierStatus).map((st) => {
+                  const active = statusFilter === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => { setStatusFilter(st); setPage(1); }}
+                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors"
+                      style={{
+                        background: active ? 'var(--indigo-active)' : 'var(--subtle)',
+                        borderColor: active ? 'var(--indigo-border)' : 'var(--border)',
+                        color: active ? 'var(--indigo-text)' : 'var(--muted-text)',
+                      }}
+                    >
+                      {SUPPLIER_STATUS_LABELS[st]}
+                    </button>
+                  );
+                })}
+              </div>
+              {actions}
+            </>
+          }
+          // Built-in footer replaces the standalone <Pagination /> and brings
+          // the rows-per-page select with it.
+          totalItems={data?.total ?? 0}
+          currentPage={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+        />
       )}
 
       {tab === 'payables' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        // flex-1/min-h-0 so a long list scrolls inside the card rather than
+        // overflowing the viewport-height page it now sits in.
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex-1 min-h-0 flex flex-col">
+          <div className="overflow-auto flex-1 min-h-0">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
@@ -189,15 +221,15 @@ export const Suppliers: React.FC = () => {
       )}
 
       {tab === 'performance' && (
-        <div className="space-y-3">
-          <p className="text-xs text-slate-500 max-w-2xl">
+        <div className="flex-1 min-h-0 flex flex-col gap-3">
+          <p className="text-xs text-slate-500 max-w-2xl shrink-0">
             FR-6.6: computed from the actual purchasing audit trail — on-time delivery compares each PO's expected
             date to when goods were actually received; price consistency is a 0-100 score derived from how much a
             supplier's price for the same medicine has varied across purchases; return rate is purchase returns ÷
             total purchase orders.
           </p>
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex-1 min-h-0 flex flex-col">
+            <div className="overflow-auto flex-1 min-h-0">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200">

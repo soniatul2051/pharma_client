@@ -269,25 +269,6 @@ export const Invoices: React.FC = () => {
     // Fills the viewport instead of growing past it: the header stays put and
     // the table body scrolls internally, so the page itself never scrolls.
     <div className="h-full flex flex-col gap-5 min-h-0">
-      {/* <PageHeader
-        title="Invoices"
-        subtitle="All completed sales for the active branch"
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              icon={Upload}
-              onClick={() => setImportOpen(true)}
-            >
-              Import
-            </Button>
-            <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
-            <Link to="/billing">
-              <Button icon={Plus}>New Sale</Button>
-            </Link>
-          </div>
-        }
-      /> */}
 
       <DataTable
         // flex-1 + min-h-0 is what bounds the card; DataTable turns any
@@ -303,23 +284,24 @@ export const Invoices: React.FC = () => {
         // Filters live in the table's own toolbar rather than floating above
         // it, so the controls sit inside the card they act on.
         toolbar={
-          <div className="flex items-center justify-between w-full">
-            {/* Bounded rather than flex-1: letting the search grow pushed the
-                filters out to the far edge of the toolbar, away from the box
-                they refine. Full width on mobile so it wraps to its own line. */}
-                <div className=" flex items-center gap-2">
+          // Left: what narrows the list. Right: what acts on it. justify-between
+          // needs exactly two children to split — the actions had ended up
+          // nested inside the left group, so nothing was right-aligned.
+          <div className="flex items-center justify-between gap-3 w-full flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              {/* Bounded rather than flex-1: letting the search grow pushed the
+                  filters out to the far edge, away from the box they refine. */}
+              <div className="w-full sm:w-72 shrink-0">
+                <SearchInput
+                  value={search}
+                  onChange={(v) => {
+                    setSearch(v);
+                    setPage(1);
+                  }}
+                  placeholder="Search by invoice no, customer name or phone…"
+                />
+              </div>
 
-            <div className="w-full sm:w-72 shrink-0">
-              <SearchInput
-                value={search}
-                onChange={(v) => {
-                  setSearch(v);
-                  setPage(1);
-                }}
-                placeholder="Search by invoice no, customer name or phone…"
-              />
-            </div>
-            <div className=" flex items-center gap-2">
               <Select
                 value={status}
                 onChange={(e) => {
@@ -335,6 +317,7 @@ export const Invoices: React.FC = () => {
                   </option>
                 ))}
               </Select>
+
               <Select
                 value={datePreset}
                 onChange={(e) => handleDatePreset(e.target.value as DatePreset)}
@@ -347,66 +330,74 @@ export const Invoices: React.FC = () => {
                 <option value="lastmonth">Last Month</option>
                 <option value="custom">Custom Range</option>
               </Select>
-            {datePreset === "custom" && (
-              <>
-                <input
-                  type="date"
-                  value={fromDate}
-                  max={toDate || formatLocalDate(new Date())}
-                  onChange={(e) => {
-                    setFromDate(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border px-3 py-2 text-sm"
-                  style={{
-                    background: "var(--subtle)",
-                    borderColor: "var(--border)",
-                    color: "var(--body)",
-                  }}
-                />
-                <input
-                  type="date"
-                  value={toDate}
-                  min={fromDate || undefined}
-                  max={formatLocalDate(new Date())}
-                  onChange={(e) => {
-                    setToDate(e.target.value);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border px-3 py-2 text-sm"
-                  style={{
-                    background: "var(--subtle)",
-                    borderColor: "var(--border)",
-                    color: "var(--body)",
-                  }}
-                />
-              </>
-            )}
-            {isFiltered && (
+
+              {datePreset === "custom" && (
+                <>
+                  <input
+                    type="date"
+                    value={fromDate}
+                    max={toDate || formatLocalDate(new Date())}
+                    onChange={(e) => {
+                      setFromDate(e.target.value);
+                      setPage(1);
+                    }}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                    style={{
+                      background: "var(--subtle)",
+                      borderColor: "var(--border)",
+                      color: "var(--body)",
+                    }}
+                  />
+                  <input
+                    type="date"
+                    value={toDate}
+                    min={fromDate || undefined}
+                    max={formatLocalDate(new Date())}
+                    onChange={(e) => {
+                      setToDate(e.target.value);
+                      setPage(1);
+                    }}
+                    className="rounded-xl border px-3 py-2 text-sm"
+                    style={{
+                      background: "var(--subtle)",
+                      borderColor: "var(--border)",
+                      color: "var(--body)",
+                    }}
+                  />
+                </>
+              )}
+
+              {isFiltered && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={FilterX}
+                  onClick={resetFilters}
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+
+            {/* Import/Export/New Sale used to live on the page header. That got
+                commented out with them still inside it, so they were
+                unreachable — they belong with the table anyway. */}
+            <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
                 size="sm"
-                icon={FilterX}
-                onClick={resetFilters}
+                icon={Upload}
+                onClick={() => setImportOpen(true)}
               >
-                Clear
+                Import
               </Button>
-            )}
+              <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
+              <Link to="/billing">
+                <Button size="sm" icon={Plus}>
+                  New Sale
+                </Button>
+              </Link>
             </div>
-             <div className="flex items-center gap-2">
-                </div>
-            <Button
-              variant="secondary"
-              icon={Upload}
-              onClick={() => setImportOpen(true)}
-            >
-              Import
-            </Button>
-            <ExportMenu formats={EXPORT_FORMATS} onExport={handleExport} />
-            <Link to="/billing">
-              <Button icon={Plus}>New Sale</Button>
-            </Link>
-          </div>
           </div>
         }
         // Built-in footer: passing onPageSizeChange is what surfaces the
