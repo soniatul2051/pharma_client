@@ -191,7 +191,7 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
       <button
         type="button"
         onClick={() => setShowFilters((v) => !v)}
-        className="flex items-center gap-1.5 px-3 h-[34px] rounded-lg text-xs font-semibold border transition-colors"
+        className="flex items-center gap-1.5 px-3 h-8.5 rounded-lg text-xs font-semibold border transition-colors"
         style={{
           background: showFilters ? 'var(--indigo-active)' : 'var(--subtle)',
           borderColor: showFilters ? 'var(--indigo-border)' : 'var(--border)',
@@ -211,7 +211,7 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
         <button
           type="button"
           onClick={() => { setTypeFilter([]); setFrom(''); setTo(''); setSearch(''); setPage(1); }}
-          className="flex items-center gap-1 px-3 h-[34px] rounded-lg text-xs border transition-colors"
+          className="flex items-center gap-1 px-3 h-8.5 rounded-lg text-xs border transition-colors"
           style={{ background: 'var(--subtle)', borderColor: 'var(--border)', color: 'var(--muted-text)' }}
         >
           <X className="h-3 w-3" /> Clear
@@ -242,7 +242,7 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
           })}
         </div>
       )}
-      
+
     </>
   );
 
