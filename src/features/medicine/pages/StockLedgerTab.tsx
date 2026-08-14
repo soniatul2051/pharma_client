@@ -236,6 +236,7 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
           })}
         </div>
       )}
+      
     </>
   );
 

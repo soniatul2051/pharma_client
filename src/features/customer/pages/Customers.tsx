@@ -2,7 +2,6 @@ import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins, FilterX } from 'lucide-react';
-import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
@@ -212,10 +211,10 @@ export const Customers: React.FC = () => {
     // and the table body scrolls internally, so the page itself never scrolls.
     <div className="h-full flex flex-col gap-5 min-h-0">
       {/* Actions moved into the table toolbar; the header keeps the title. */}
-      <PageHeader
+      {/* <PageHeader
         title="Customers"
         subtitle="Customer master, running ledger, and pending dues"
-      />
+      /> */}
 
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
