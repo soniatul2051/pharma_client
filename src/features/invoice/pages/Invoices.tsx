@@ -21,6 +21,7 @@ import { StatusBadge } from "@/shared/ui/Badge";
 import { RowActionsMenu } from "@/shared/ui/RowActionsMenu";
 import { useSessionStore } from "@/features/auth/store/sessionStore";
 import { InvoiceStatus, type Invoice } from "@/shared/types";
+import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import * as invoiceApi from "../api/invoice.api";
 import type { InvoiceExportFormat } from "../api/invoice.api";
 import { InvoiceDetailDrawer } from "./InvoiceDetailDrawer";
@@ -63,7 +64,7 @@ export const Invoices: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = usePersistedPageSize('invoices');
   // Seeded from ?q= so a global-search hit lands on the record rather than
   // an unfiltered list — this app has no detail routes, only list pages.
   const [searchParams] = useSearchParams();
@@ -287,8 +288,8 @@ export const Invoices: React.FC = () => {
           // Left: what narrows the list. Right: what acts on it. justify-between
           // needs exactly two children to split — the actions had ended up
           // nested inside the left group, so nothing was right-aligned.
-          <div className="flex items-center justify-between gap-3 w-full flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center justify-between gap-3 w-full">
+            <div className="flex items-center gap-2 ">
               {/* Bounded rather than flex-1: letting the search grow pushed the
                   filters out to the far edge, away from the box they refine. */}
               <div className="w-full sm:w-72 shrink-0">

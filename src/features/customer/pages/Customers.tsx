@@ -16,6 +16,7 @@ import { CustomerFormDrawer } from './CustomerFormDrawer';
 import { CustomerDetailDrawer } from './CustomerDetailDrawer';
 import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
 import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import { CUSTOMER_IMPORT_FIELDS } from './customerImportFields';
 
 type Tab = 'all' | 'dues';
@@ -42,7 +43,7 @@ export const Customers: React.FC = () => {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = usePersistedPageSize('customers');
   const [formCustomer, setFormCustomer] = useState<Customer | null | undefined>(undefined);
   const [detailFor, setDetailFor] = useState<Customer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);

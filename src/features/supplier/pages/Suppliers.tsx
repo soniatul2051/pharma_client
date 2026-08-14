@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plus, Truck, Wallet, Upload, Gauge, Download } from 'lucide-react';
-import { PageHeader } from '@/shared/ui/PageHeader';
+// import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
@@ -15,6 +15,7 @@ import { SupplierFormDrawer } from './SupplierFormDrawer';
 import { SupplierDetailDrawer } from './SupplierDetailDrawer';
 import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
 import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
+import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import { SUPPLIER_IMPORT_FIELDS } from '../components/supplierImportFields';
 
 type Tab = 'all' | 'payables' | 'performance';
@@ -35,7 +36,7 @@ export const Suppliers: React.FC = () => {
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [statusFilter, setStatusFilter] = useState<SupplierStatus | ''>('');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = usePersistedPageSize('suppliers');
   const [formSupplier, setFormSupplier] = useState<Supplier | null | undefined>(undefined);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);

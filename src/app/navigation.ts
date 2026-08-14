@@ -5,7 +5,6 @@ import {
   Receipt,
   Users,
   Pill,
-  Warehouse,
   ArrowLeftRight,
   Snowflake,
   Truck,

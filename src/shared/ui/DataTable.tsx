@@ -17,6 +17,10 @@ export interface Column<T> {
   hideOnMobile?: boolean;
 }
 
+/** Selectable rows-per-page values. Exported so usePersistedPageSize can
+ *  validate a stored preference against the same list the select renders. */
+export const PAGE_SIZE_OPTIONS = [10, 15, 20, 30, 50, 100];
+
 interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
@@ -401,7 +405,7 @@ function DataTablePagination({
               onChange={(e) => { onPageSizeChange(Number(e.target.value)); onPageChange(1); }}
               className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-600 outline-none cursor-pointer"
             >
-              {[10, 15, 20, 30, 50, 100].map((s) => <option key={s} value={s}>{s}</option>)}
+              {PAGE_SIZE_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </>
         )}

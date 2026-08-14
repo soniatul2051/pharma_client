@@ -24,6 +24,7 @@ import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
 import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
 import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
 import { MenuButton } from '@/shared/ui/MenuButton';
+import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import { MEDICINE_IMPORT_FIELDS } from '../components/medicineImportFields';
 import { BATCH_IMPORT_FIELDS } from '../components/batchImportFields';
 
@@ -49,7 +50,7 @@ export const Medicines: React.FC = () => {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = usePersistedPageSize('medicines');
   const [formMedicine, setFormMedicine] = useState<Medicine | null | undefined>(undefined);
   const [batchesFor, setBatchesFor] = useState<Medicine | null>(null);
   const [barcodeFor, setBarcodeFor] = useState<Medicine | null>(null);

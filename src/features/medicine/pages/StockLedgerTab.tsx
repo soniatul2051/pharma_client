@@ -6,6 +6,7 @@ import { SearchInput } from '@/shared/ui/SearchInput';
 import { Badge, type BadgeTone } from '@/shared/ui/Badge';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { StockAdjustmentType, type StockLedgerEntry } from '@/shared/types';
+import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import * as medicineApi from '../api/medicine.api';
 
 // Ledger entries written before balance/cost tracking was added have no
@@ -45,7 +46,12 @@ export const StockLedgerTab: React.FC<{ medicineId?: string; compact?: boolean }
   const [showFilters, setShowFilters] = useState(false);
   // Compact (inside BatchesDrawer) keeps a fixed short page — it is a preview,
   // not a browsable ledger, so it gets no pager and no rows-per-page select.
-  const [pageSize, setPageSize] = useState(compact ? 10 : 20);
+  // The hook runs unconditionally (hook order must be stable), but compact mode
+  // ignores it: the drawer preview is a fixed short list with no rows-per-page
+  // control, and it shouldn't inherit a 100-row preference set on the full
+  // ledger page.
+  const [persistedPageSize, setPageSize] = usePersistedPageSize('stock-ledger');
+  const pageSize = compact ? 10 : persistedPageSize;
   const limit = pageSize;
 
   const params = useMemo(
