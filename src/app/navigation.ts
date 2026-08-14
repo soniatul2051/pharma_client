@@ -28,6 +28,7 @@ import {
   Landmark,
   UserRoundCog,
   Network,
+  CreditCard,
 } from 'lucide-react';
 import { Role, OptionalModule } from '@/shared/types';
 
@@ -71,7 +72,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Salesmen', key: 'salesmen', path: '/salesmen', icon: UserRoundCog, roles: MANAGEMENT_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE },
 
   { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory', resource: 'medicine_management' },
-  { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory' },
+  // { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory' },
   { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS, resource: 'stock_transfer_management' },
   { name: 'Assets & Cold-Chain', key: 'assets', path: '/assets', icon: Snowflake, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.ASSETS_COLD_CHAIN, resource: 'asset_management' },
 
@@ -93,11 +94,18 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Support Tickets', key: 'support', path: '/support', icon: LifeBuoy, roles: [...ALL_ROLES], group: 'Organization' },
   { name: 'System Admin', key: 'systemAdmin', path: '/admin', icon: DatabaseBackup, roles: [Role.OWNER, Role.SUPER_ADMIN], group: 'Organization' },
   { name: 'Integration Hub', key: 'integrations', path: '/integrations', icon: Network, roles: MANAGEMENT_ROLES, group: 'Organization', optionalModule: OptionalModule.INTEGRATION_HUB },
+  { name: 'Plans & Billing', key: 'plans', path: '/plans', icon: CreditCard, roles: [Role.OWNER], group: 'Organization' },
   { name: 'Settings', key: 'settings', path: '/settings', icon: Settings, roles: MANAGEMENT_ROLES, group: 'Organization' },
 ];
 
 export const getNavigationLink = (path: string) =>
-  NAVIGATION_LINKS.find((link) => link.path === path) ?? NAVIGATION_LINKS[0];
+  NAVIGATION_LINKS.find((link) => link.path === path) ??
+  // Falls back to a prefix match for nested routes with no nav entry of their
+  // own (e.g. /plans/:id/checkout under the /plans link) — same rule
+  // getBreadcrumbLabel below already uses, kept in sync so the page title and
+  // breadcrumb never disagree about which section a sub-route belongs to.
+  NAVIGATION_LINKS.find((link) => path.startsWith(link.path + '/')) ??
+  NAVIGATION_LINKS[0];
 
 export const getVisibleLinks = (
   role: Role,

@@ -152,6 +152,18 @@ export interface Business {
   idleTimeoutMinutes?: number;
   isFranchise: boolean;
   isActive: boolean;
+  // Subscription/billing state — owned by the separate admin service (see
+  // features/plans). This app only ever reads these fields.
+  isSubscribed?: boolean;
+  subscription?: {
+    planId?: string;
+    status?: 'active' | 'expired' | 'cancelled' | 'pending';
+    tillValid?: string;
+    orderId?: string;
+    paymentId?: string;
+  };
+  subscriptionHistory?: { planId?: string; startDate?: string; endDate?: string; status?: string }[];
+  trial?: { isTrialUsed?: boolean; startDate?: string; endDate?: string };
   createdAt: string;
   updatedAt: string;
 }
