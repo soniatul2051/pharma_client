@@ -53,6 +53,8 @@ const Users = named(() => import('@/features/user'), 'Users');
 const SupportTickets = named(() => import('@/features/support'), 'SupportTickets');
 const SystemAdmin = named(() => import('@/features/system-admin'), 'SystemAdmin');
 const Settings = named(() => import('@/features/settings'), 'Settings');
+const Plans = named(() => import('@/features/plans'), 'Plans');
+const PlanCheckout = named(() => import('@/features/plans'), 'Checkout');
 
 export interface AppRouteDefinition {
   path: string;
@@ -100,6 +102,8 @@ const PREFETCH: Record<string, () => Promise<unknown>> = {
   '/support': () => import('@/features/support'),
   '/admin': () => import('@/features/system-admin'),
   '/settings': () => import('@/features/settings'),
+  '/plans': () => import('@/features/plans'),
+  '/plans/:id/checkout': () => import('@/features/plans'),
 };
 
 /** Warms the chunk behind a path, if there is one. Never throws. */
@@ -149,4 +153,6 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   withPrefetch('/support', <SupportTickets />),
   withPrefetch('/admin', <SystemAdmin />),
   withPrefetch('/settings', <Settings />),
+  withPrefetch('/plans', <Plans />),
+  withPrefetch('/plans/:id/checkout', <PlanCheckout />),
 ];
