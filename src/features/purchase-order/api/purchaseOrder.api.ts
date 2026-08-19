@@ -48,15 +48,18 @@ export const listPurchaseReturns = (params: { supplierId?: string; branchId?: st
   unwrap<StockEntry[]>(apiClient.get('/purchase-orders/returns', { params }));
 
 // FR-6.3: read a photographed/scanned supplier bill and extract line items —
-// see medical/backend billExtraction.service.ts. Every extracted row is
-// reviewed/edited in the UI before confirmBillImport writes anything.
-export const extractBill = (file: File) => {
+// see medical/backend billExtraction.service.ts. `files` can be several page
+// photos, a multi-page PDF, or a mix — the backend combines all pages into
+// one read. Every extracted row is reviewed/edited in the UI before
+// confirmBillImport writes anything.
+export const extractBill = (files: File[]) => {
   const form = new FormData();
-  form.append('file', file);
+  files.forEach((file) => form.append('files', file));
   // Vision extraction (and PDF-to-image conversion) routinely takes longer
-  // than the shared client's 15s default — override per-request rather than
-  // raise the global timeout, which would just mask slow/broken calls elsewhere.
-  return unwrap<ExtractedBill>(apiClient.post('/purchase-orders/bill-import/extract', form, { timeout: 60000 }));
+  // than the shared client's 15s default, more so with multiple pages —
+  // override per-request rather than raise the global timeout, which would
+  // just mask slow/broken calls elsewhere.
+  return unwrap<ExtractedBill>(apiClient.post('/purchase-orders/bill-import/extract', form, { timeout: 90000 }));
 };
 
 export interface ConfirmBillImportItem {

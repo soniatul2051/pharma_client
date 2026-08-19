@@ -184,7 +184,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [supplierSearch, setSupplierSearch] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [extracting, setExtracting] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [candidatesByRow, setCandidatesByRow] = useState<BillLineCandidate[][]>([]);
@@ -205,11 +205,11 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
     setRows((prev) => (prev ? prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)) : prev));
 
   const handleExtract = async () => {
-    if (!file) { setError('Choose a bill image first.'); return; }
+    if (files.length === 0) { setError('Choose at least one bill image or PDF first.'); return; }
     setError('');
     setExtracting(true);
     try {
-      const res = await purchaseOrderApi.extractBill(file);
+      const res = await purchaseOrderApi.extractBill(files);
       setRows(toRows(res.lines));
       setCandidatesByRow(res.lines.map((l) => l.candidates));
       setExtractedSupplierName(res.supplierNameGuess);
@@ -306,7 +306,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
           ) : (
             <>
               <Button variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
-              <Button size="sm" onClick={handleExtract} loading={extracting} disabled={!file || !supplier}>Read Bill</Button>
+              <Button size="sm" onClick={handleExtract} loading={extracting} disabled={files.length === 0 || !supplier}>Read Bill</Button>
             </>
           )
         }
@@ -327,7 +327,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
           </div>
         ) : !rows ? (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">Upload a photo or screenshot of a supplier bill — an AI reads the line items so you don't have to retype them. Every row is reviewed before anything is added to stock.</p>
+            <p className="text-xs text-slate-500">Upload photo(s)/screenshot(s) or a PDF of a supplier bill — for a multi-page bill, select every page at once. An AI reads the line items so you don't have to retype them. Every row is reviewed before anything is added to stock.</p>
 
             <div>
               <div className="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Supplier</div>
@@ -356,11 +356,38 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
               )}
             </div>
 
-            <label className="flex flex-col items-center justify-center gap-2 h-32 rounded-xl border-2 border-dashed border-slate-200 hover:border-indigo-300 cursor-pointer text-slate-400 hover:text-indigo-500 transition-colors">
-              <Upload className="h-6 w-6" />
-              <span className="text-xs font-semibold">{file ? file.name : 'Click to choose a bill photo or PDF (JPG, PNG, WEBP, PDF)'}</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            </label>
+            <div>
+              <label className="flex flex-col items-center justify-center gap-2 h-32 rounded-xl border-2 border-dashed border-slate-200 hover:border-indigo-300 cursor-pointer text-slate-400 hover:text-indigo-500 transition-colors">
+                <Upload className="h-6 w-6" />
+                <span className="text-xs font-semibold">
+                  {files.length > 0 ? `${files.length} file${files.length === 1 ? '' : 's'} selected` : 'Click to choose bill photos or PDF(s) — select all pages at once'}
+                </span>
+                <span className="text-[10.5px] text-slate-400">JPG, PNG, WEBP, PDF — multiple pages/photos of the same bill are combined into one read</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+                />
+              </label>
+              {files.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {files.map((f, i) => (
+                    <span key={`${f.name}-${i}`} className="flex items-center gap-1 text-[10.5px] px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600">
+                      {f.name}
+                      <button
+                        type="button"
+                        onClick={() => setFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                        className="text-slate-400 hover:text-rose-600"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs flex items-center gap-2"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {error}</div>}
             {extracting && (
