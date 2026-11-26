@@ -50,14 +50,6 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
 
   const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
 
-  const shareMessage = [
-    `Invoice: ${invoice.invNo ?? ''}`,
-    `Total: ${currency(invoice.grandTotal)}`,
-    `Paid: ${currency(invoice.paidAmount)}`,
-    ...(invoice.dueAmount > 0 ? [`Due: ${currency(invoice.dueAmount)}`] : []),
-    `Thank you for your business!`,
-  ].join('\n');
-
   // FR-18.2: dispatch the receipt via the configured provider (SMS/WhatsApp/email).
   // Falls back to a client-side share sheet (deep link/mailto) when no provider
   // is configured yet, or when the send itself fails, so staff can still send it
