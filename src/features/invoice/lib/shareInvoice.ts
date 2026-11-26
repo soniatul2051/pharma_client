@@ -26,7 +26,7 @@ export function buildWhatsAppInvoiceMessage(params: {
   invoice: Pick<Invoice, 'invNo' | 'createdAt' | 'grandTotal' | 'paidAmount' | 'dueAmount' | 'status'>;
   customerName?: string | null;
   pharmacyName?: string | null;
-  shareUrl: string;
+  shareUrl?: string | null;
 }): string {
   const { invoice, customerName, pharmacyName, shareUrl } = params;
   if (typeof invoice.grandTotal !== 'number' || !Number.isFinite(invoice.grandTotal)) {
@@ -34,14 +34,6 @@ export function buildWhatsAppInvoiceMessage(params: {
   }
 
   const invNo = invoice.invNo || '—';
-  const dateStr = invoice.createdAt
-    ? new Date(invoice.createdAt).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '';
-
   const paid = typeof invoice.paidAmount === 'number' ? invoice.paidAmount : 0;
   const due =
     typeof invoice.dueAmount === 'number'
@@ -53,15 +45,11 @@ export function buildWhatsAppInvoiceMessage(params: {
     '',
     `Thank you for shopping with ${pharmacyName?.trim() || 'our pharmacy'}.`,
     '',
-    `Invoice No: ${invNo}`,
-    ...(dateStr ? [`Date: ${dateStr}`] : []),
-    '',
-    `Total Amount: ${formatInr(invoice.grandTotal)}`,
-    `Paid Amount: ${formatInr(paid)}`,
+    `Invoice: ${invNo}`,
+    `Total: ${formatInr(invoice.grandTotal)}`,
+    `Paid: ${formatInr(paid)}`,
     `Balance Due: ${formatInr(due)}`,
-    '',
-    'View and download your invoice:',
-    shareUrl,
+    ...(shareUrl ? ['', 'Download your invoice:', shareUrl] : []),
     '',
     'Thank you for your business!',
   ];

@@ -217,45 +217,56 @@ export const WholesaleBilling: React.FC = () => {
             <Badge tone="sky">Commission {currency(completedInvoice.commissionAmount)}</Badge>
           ) : null}
           <div className="flex flex-wrap justify-center gap-2">
-            {sharingEnabled && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={MessageCircle}
-                  loading={sharingWa}
-                  onClick={async () => {
-                    if (sharingWa) return;
-                    setSharingWa(true);
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={MessageCircle}
+              loading={sharingWa}
+              onClick={async () => {
+                if (sharingWa) return;
+                setSharingWa(true);
+                try {
+                  let shareUrl: string | undefined;
+                  let persisted = completedInvoice;
+                  if (sharingEnabled) {
                     try {
                       const share = await invoiceApi.createInvoiceShare(completedInvoice._id);
-                      const message = buildWhatsAppInvoiceMessage({
-                        invoice: {
-                          invNo: share.invoice.invNo ?? completedInvoice.invNo,
-                          createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
-                          grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
-                          paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
-                          dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
-                          status: share.invoice.status ?? completedInvoice.status,
-                        },
-                        customerName: customer?.name,
-                        pharmacyName: business?.businessName,
-                        shareUrl: share.shareUrl,
-                      });
-                      openWhatsAppShare({ phone: customer?.phone, message });
-                    } catch (err) {
-                      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
-                    } finally {
-                      setSharingWa(false);
+                      shareUrl = share.shareUrl;
+                      persisted = {
+                        ...completedInvoice,
+                        invNo: share.invoice.invNo ?? completedInvoice.invNo,
+                        createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
+                        grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
+                        paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
+                        dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
+                        status: share.invoice.status ?? completedInvoice.status,
+                      };
+                    } catch {
+                      persisted = await invoiceApi.getInvoice(completedInvoice._id);
                     }
-                  }}
-                >
-                  WhatsApp
-                </Button>
-                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>
-                  Share Invoice
-                </Button>
-              </>
+                  } else {
+                    persisted = await invoiceApi.getInvoice(completedInvoice._id);
+                  }
+                  const message = buildWhatsAppInvoiceMessage({
+                    invoice: persisted,
+                    customerName: customer?.name,
+                    pharmacyName: business?.businessName,
+                    shareUrl,
+                  });
+                  openWhatsAppShare({ phone: customer?.phone, message });
+                } catch (err) {
+                  toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
+                } finally {
+                  setSharingWa(false);
+                }
+              }}
+            >
+              WhatsApp
+            </Button>
+            {sharingEnabled && (
+              <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>
+                Share Invoice
+              </Button>
             )}
             <Button
               variant="secondary"

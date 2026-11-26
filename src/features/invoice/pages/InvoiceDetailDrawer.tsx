@@ -177,11 +177,9 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
               </Button>
             )}
             <Button variant="secondary" size="sm" icon={Smartphone} loading={sendingReceipt === 'sms'} disabled={!customer?.phone} onClick={() => handleSendReceipt('sms')}>SMS</Button>
+            <Button variant="secondary" size="sm" icon={MessageCircle} loading={sendingReceipt === 'whatsapp'} onClick={() => void openWhatsAppDeepLink()}>WhatsApp</Button>
             {sharingEnabled && (
-              <>
-                <Button variant="secondary" size="sm" icon={MessageCircle} loading={sendingReceipt === 'whatsapp'} onClick={() => void openWhatsAppDeepLink()}>WhatsApp</Button>
-                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share</Button>
-              </>
+              <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share</Button>
             )}
             <Button variant="secondary" size="sm" icon={Mail} loading={sendingReceipt === 'email'} disabled={!customer?.email} onClick={() => handleSendReceipt('email')}>Email</Button>
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>

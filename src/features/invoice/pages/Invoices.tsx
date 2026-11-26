@@ -12,6 +12,7 @@ import {
   FileType,
   FilterX,
   Share2,
+  MessageCircle,
 } from "lucide-react";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
@@ -30,6 +31,9 @@ import { CancelInvoiceModal } from "../components/CancelInvoiceModal";
 import { CollectInvoicePaymentModal } from "../components/CollectInvoicePaymentModal";
 import { InvoiceBulkImportModal } from "../components/InvoiceBulkImportModal";
 import { ShareInvoiceModal } from "../components/ShareInvoiceModal";
+import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from "../lib/shareInvoice";
+import { toast } from "@/shared/stores/toastStore";
+import { apiErrorMessage } from "@/shared/lib/apiClient";
 
 const currency = (n: number) =>
   `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -63,6 +67,7 @@ const EXPORT_FORMATS: {
 
 export const Invoices: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const business = useSessionStore((s) => s.business);
   const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
   const queryClient = useQueryClient();
 
@@ -243,6 +248,49 @@ export const Invoices: React.FC = () => {
           </button>
           <RowActionsMenu
             actions={[
+              ...(i.status !== "draft"
+                ? [
+                    {
+                      label: "Send Bill on WhatsApp",
+                      icon: <MessageCircle className="w-3.5 h-3.5" />,
+                      onClick: async () => {
+                        try {
+                          const cust = typeof i.customerId === "object" ? i.customerId : null;
+                          let shareUrl: string | undefined;
+                          let persisted = i;
+                          if (sharingEnabled) {
+                            try {
+                              const share = await invoiceApi.createInvoiceShare(i._id);
+                              shareUrl = share.shareUrl;
+                              persisted = {
+                                ...i,
+                                invNo: share.invoice.invNo ?? i.invNo,
+                                createdAt: share.invoice.createdAt ?? i.createdAt,
+                                grandTotal: share.invoice.grandTotal ?? i.grandTotal,
+                                paidAmount: share.invoice.paidAmount ?? i.paidAmount,
+                                dueAmount: share.invoice.dueAmount ?? i.dueAmount,
+                                status: share.invoice.status ?? i.status,
+                              };
+                            } catch {
+                              persisted = await invoiceApi.getInvoice(i._id);
+                            }
+                          } else {
+                            persisted = await invoiceApi.getInvoice(i._id);
+                          }
+                          const message = buildWhatsAppInvoiceMessage({
+                            invoice: persisted,
+                            customerName: cust?.name,
+                            pharmacyName: business?.businessName,
+                            shareUrl,
+                          });
+                          openWhatsAppShare({ phone: cust?.phone, message });
+                        } catch (err) {
+                          toast.error(apiErrorMessage(err, "Could not prepare WhatsApp bill."));
+                        }
+                      },
+                    },
+                  ]
+                : []),
               ...(sharingEnabled && i.status !== "draft"
                 ? [
                     {

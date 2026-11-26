@@ -438,23 +438,38 @@ export const Billing: React.FC = () => {
     if (!completedInvoice || sharingWa) return;
     setSharingWa(true);
     try {
-      const share = await invoiceApi.createInvoiceShare(completedInvoice._id);
+      let persisted = completedInvoice;
+      let shareUrl: string | undefined;
+      if (sharingEnabled) {
+        try {
+          const share = await invoiceApi.createInvoiceShare(completedInvoice._id);
+          shareUrl = share.shareUrl;
+          persisted = {
+            ...completedInvoice,
+            invNo: share.invoice.invNo ?? completedInvoice.invNo,
+            createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
+            grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
+            paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
+            dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
+            status: share.invoice.status ?? completedInvoice.status,
+          };
+        } catch {
+          persisted = await invoiceApi.getInvoice(completedInvoice._id);
+          toast.info('Share link unavailable — sending persisted invoice totals on WhatsApp.');
+        }
+      } else {
+        persisted = await invoiceApi.getInvoice(completedInvoice._id);
+      }
+
       const message = buildWhatsAppInvoiceMessage({
-        invoice: {
-          invNo: share.invoice.invNo ?? completedInvoice.invNo,
-          createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
-          grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
-          paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
-          dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
-          status: share.invoice.status ?? completedInvoice.status,
-        },
+        invoice: persisted,
         customerName: customer?.name,
         pharmacyName: business?.businessName,
-        shareUrl: share.shareUrl,
+        shareUrl,
       });
       openWhatsAppShare({ phone: customer?.phone, message });
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
+      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice message.'));
     } finally {
       setSharingWa(false);
     }
@@ -462,7 +477,13 @@ export const Billing: React.FC = () => {
 
   const handleShareEmail = () => {
     if (!completedInvoice) return;
-    setShareModalOpen(true);
+    const subject = `Invoice ${completedInvoice.invNo ?? ''}`;
+    const message = buildWhatsAppInvoiceMessage({
+      invoice: completedInvoice,
+      customerName: customer?.name,
+      pharmacyName: business?.businessName,
+    });
+    window.location.href = `mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`;
   };
 
   if (offlineQueuedAt) {
@@ -502,13 +523,11 @@ export const Billing: React.FC = () => {
             {completedInvoice.dueAmount > 0 && <Badge tone="rose">Due {currency(completedInvoice.dueAmount)}</Badge>}
           </div>
           <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp} loading={sharingWa}>WhatsApp</Button>
             {sharingEnabled && (
-              <>
-                <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp} loading={sharingWa}>WhatsApp</Button>
-                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share Invoice</Button>
-                <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
-              </>
+              <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share Invoice</Button>
             )}
+            <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrintReceipt} disabled={!business}>Print</Button>
           </div>
           <Button onClick={resetSale} className="w-full">
