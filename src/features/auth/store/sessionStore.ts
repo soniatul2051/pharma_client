@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { AuthenticatedUser, Business } from '@/shared/types';
+import { FEATURE_MAP, type FeatureKey } from '@/shared/features/featureRegistry';
+import type { FeatureSettingsResponse } from '@/features/settings/api/features.api';
 
 interface SessionState {
   currentUser: AuthenticatedUser | null;
@@ -7,6 +9,9 @@ interface SessionState {
 
   business: Business | null;
   setBusiness: (business: Business | null) => void;
+
+  featureConfig: FeatureSettingsResponse | null;
+  setFeatureConfig: (config: FeatureSettingsResponse | null) => void;
 
   activeBranchId: string | null;
   setActiveBranchId: (id: string | null) => void;
@@ -31,16 +36,47 @@ export const useSessionStore = create<SessionState>((set) => ({
   business: null,
   setBusiness: (business) => set({ business }),
 
+  featureConfig: null,
+  setFeatureConfig: (featureConfig) => set({ featureConfig }),
+
   activeBranchId: null,
   setActiveBranchId: (id) => set({ activeBranchId: id }),
 
   isBootstrapping: true,
   setIsBootstrapping: (loading) => set({ isBootstrapping: loading }),
 
-  reset: () => set({ currentUser: null, business: null, activeBranchId: null }),
+  reset: () => set({ currentUser: null, business: null, featureConfig: null, activeBranchId: null }),
 }));
 
 /** Is the given optional module turned on for the current business? Core
  *  modules aren't gated at all, so callers only check this for optional ones. */
 export const isModuleEnabled = (moduleKey: string): boolean =>
   useSessionStore.getState().business?.enabledModules?.includes(moduleKey as never) ?? true;
+
+export const checkFeatureEnabled = (
+  key: FeatureKey | undefined,
+  featureConfig: FeatureSettingsResponse | null,
+  business: Business | null,
+): boolean => {
+  if (!key) return true;
+  const def = FEATURE_MAP.get(key);
+  if (def?.mandatory) return true;
+  if (featureConfig) {
+    return featureConfig.enabledFeatures.includes(key);
+  }
+  if (def?.legacyOptionalModule && business?.enabledModules) {
+    return business.enabledModules.includes(def.legacyOptionalModule);
+  }
+  return def?.defaultEnabled ?? true;
+};
+
+export const isFeatureEnabled = (key?: FeatureKey): boolean => {
+  const { featureConfig, business } = useSessionStore.getState();
+  return checkFeatureEnabled(key, featureConfig, business);
+};
+
+export const useIsFeatureEnabled = (key?: FeatureKey): boolean => {
+  const featureConfig = useSessionStore((s) => s.featureConfig);
+  const business = useSessionStore((s) => s.business);
+  return checkFeatureEnabled(key, featureConfig, business);
+};

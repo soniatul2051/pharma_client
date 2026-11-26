@@ -3,6 +3,7 @@ import { clearStoredAccessToken, getStoredAccessToken, setStoredAccessToken } fr
 import type { AuthenticatedUser } from '@/shared/types';
 import { getMe, type LoginResult } from './auth.api';
 import { getMyBusiness } from '@/features/business/api/business.api';
+import { getFeatureSettings } from '@/features/settings/api/features.api';
 
 /** Persists tokens from a successful login/OTP-verify response. */
 export const persistLoginResult = (result: LoginResult) => {
@@ -16,10 +17,15 @@ export const applySession = async (user: AuthenticatedUser) => {
   store.setCurrentUser(user);
   store.setActiveBranchId(user.activeBranchId ?? user.branchIds[0] ?? null);
   try {
-    const business = await getMyBusiness();
+    const [business, featureConfig] = await Promise.all([
+      getMyBusiness(),
+      getFeatureSettings().catch(() => null),
+    ]);
     store.setBusiness(business);
+    if (featureConfig) store.setFeatureConfig(featureConfig);
   } catch {
     store.setBusiness(null);
+    store.setFeatureConfig(null);
   }
 };
 

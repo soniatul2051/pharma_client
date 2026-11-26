@@ -11,6 +11,7 @@ import { ToastContainer } from '@/shared/ui/ToastContainer';
 import { AUTH_ROUTES, PROTECTED_ROUTES } from '@/app/routes';
 import { bootstrapSession } from '@/features/auth/api/session';
 import { IdleSessionMonitor } from '@/features/auth/components/IdleSessionMonitor';
+import { FeatureGuard } from '@/shared/components/FeatureGuard';
 import { RealtimeProvider } from './RealtimeProvider';
 
 // A separate auth surface and layout tree of its own — never needed by a staff
@@ -99,7 +100,15 @@ export const App: React.FC = () => {
           ))}
 
           {PROTECTED_ROUTES.map((route) => (
-            <Route key={route.path} path={route.path} element={<LayoutWrapper>{route.element}</LayoutWrapper>} />
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <LayoutWrapper>
+                  <FeatureGuard featureKey={route.featureKey}>{route.element}</FeatureGuard>
+                </LayoutWrapper>
+              }
+            />
           ))}
 
           {/* FR-6.7: supplier self-service portal — its own auth surface,

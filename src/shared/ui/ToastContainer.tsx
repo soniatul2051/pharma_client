@@ -15,19 +15,31 @@ export const ToastContainer: React.FC = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-full max-w-sm">
+    <div
+      aria-live="polite"
+      className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-4 z-[120] flex flex-col gap-2 sm:w-full sm:max-w-sm pointer-events-none"
+    >
       {toasts.map((t) => {
         const { icon: Icon, className } = STYLES[t.type];
         return (
           <div
             key={t.id}
-            className={`flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${className}`}
+            role="alert"
+            className="pointer-events-auto rounded-xl shadow-lg overflow-hidden"
+            style={{ background: 'var(--surface)' }}
           >
-            <Icon className="h-4.5 w-4.5 shrink-0 mt-0.5" />
-            <span className="flex-1">{t.message}</span>
-            <button onClick={() => dismiss(t.id)} className="shrink-0 opacity-60 hover:opacity-100">
-              <X className="h-4 w-4" />
-            </button>
+            <div className={`flex items-start gap-2.5 px-3.5 py-3 rounded-xl border text-sm font-medium ${className}`}>
+              <Icon className="h-4.5 w-4.5 shrink-0 mt-0.5" />
+              <span className="flex-1 min-w-0 break-words leading-snug">{t.message}</span>
+              <button
+                type="button"
+                onClick={() => dismiss(t.id)}
+                aria-label="Dismiss notification"
+                className="shrink-0 p-0.5 rounded opacity-60 hover:opacity-100 transition-opacity"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         );
       })}

@@ -220,20 +220,20 @@ export const WholesaleBilling: React.FC = () => {
         title="Wholesale Billing"
         subtitle="Distributor/B2B billing — bulk pricing, credit limit, and salesman commission"
         actions={
-          <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold">
+          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold h-9">
             <button
               type="button"
               onClick={() => navigate('/billing')}
               title="Switch to Customer Billing"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-700"
+              className="flex items-center justify-center gap-1.5 px-3 h-7 rounded-lg text-slate-500 hover:text-slate-700"
             >
-              <Users className="h-3.5 w-3.5" /> Customer
+              <Users className="h-3.5 w-3.5 shrink-0" /> Customer
             </button>
             <button
               type="button"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm"
+              className="flex items-center justify-center gap-1.5 px-3 h-7 rounded-lg bg-white text-indigo-600 shadow-sm"
             >
-              <Landmark className="h-3.5 w-3.5" /> Wholesaler
+              <Landmark className="h-3.5 w-3.5 shrink-0" /> Wholesaler
             </button>
           </div>
         }

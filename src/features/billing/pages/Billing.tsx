@@ -508,30 +508,36 @@ export const Billing: React.FC = () => {
         title="Billing (POS)"
         subtitle="Search medicines, build the cart, and take payment"
         actions={
-          <div className="flex items-center gap-2">
+          <>
             {wholesaleEnabled && (
-              <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold">
+              <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto items-center bg-slate-100 rounded-xl p-1 text-xs font-semibold h-9">
                 <button
                   type="button"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-indigo-600 shadow-sm"
+                  className="flex items-center justify-center gap-1.5 px-3 h-7 rounded-lg bg-white text-indigo-600 shadow-sm"
                 >
-                  <Users className="h-3.5 w-3.5" /> Customer
+                  <Users className="h-3.5 w-3.5 shrink-0" /> Customer
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/wholesale')}
                   title="Switch to Wholesale Billing"
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-slate-500 hover:text-slate-700"
+                  className="flex items-center justify-center gap-1.5 px-3 h-7 rounded-lg text-slate-500 hover:text-slate-700"
                 >
-                  <Landmark className="h-3.5 w-3.5" /> Wholesaler
+                  <Landmark className="h-3.5 w-3.5 shrink-0" /> Wholesaler
                 </button>
               </div>
             )}
-            <Button variant="secondary" icon={Clock} onClick={() => setHeldBillsOpen(true)}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Clock}
+              onClick={() => setHeldBillsOpen(true)}
+              className="flex-1 sm:flex-initial !h-9"
+            >
               Held Bills
             </Button>
             <PosCheckInWidget />
-          </div>
+          </>
         }
       />
 
@@ -1027,8 +1033,8 @@ const PosCheckInWidget: React.FC = () => {
 
   if (checkedIn && checkedOut) {
     return (
-      <Badge tone="emerald" className="!py-1.5 !px-2.5">
-        <Fingerprint className="h-3 w-3 mr-1 inline" /> Shift complete
+      <Badge tone="emerald" className="flex-1 sm:flex-initial justify-center !h-9 !px-3 inline-flex items-center">
+        <Fingerprint className="h-3.5 w-3.5 mr-1.5 inline shrink-0" /> Shift complete
       </Badge>
     );
   }
@@ -1040,6 +1046,7 @@ const PosCheckInWidget: React.FC = () => {
       icon={checkedIn ? LogOut : LogIn}
       onClick={handleClick}
       loading={acting}
+      className="flex-1 sm:flex-initial !h-9"
       title="Staff attendance — check in/out from this terminal"
     >
       {checkedIn ? 'Check Out' : 'Check In'}

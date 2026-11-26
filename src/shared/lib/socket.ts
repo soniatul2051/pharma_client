@@ -1,8 +1,8 @@
 /** Real-time stock/dashboard sync client (SRS §4.4, §6.1) — mirrors backend/src/realtime/socket.service.ts.
  *  A single shared socket per browser tab, connected once a session exists. */
 import { io, type Socket } from 'socket.io-client';
+import { API_BASE_URL } from './apiClient';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8030/api/v1';
 // Socket.IO attaches to the raw HTTP server, not the /api/v1 REST path.
 const SOCKET_URL = API_BASE_URL.replace(/\/api\/v\d+\/?$/, '');
 

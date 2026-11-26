@@ -288,11 +288,11 @@ export const Invoices: React.FC = () => {
           // Left: what narrows the list. Right: what acts on it. justify-between
           // needs exactly two children to split — the actions had ended up
           // nested inside the left group, so nothing was right-aligned.
-          <div className="flex items-center justify-between gap-3 w-full">
-            <div className="flex items-center gap-2 ">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-3 w-full">
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:flex-1 min-w-0">
               {/* Bounded rather than flex-1: letting the search grow pushed the
                   filters out to the far edge, away from the box they refine. */}
-              <div className="w-full sm:w-72 shrink-0">
+              <div className="w-full sm:w-72 sm:shrink-0">
                 <SearchInput
                   value={search}
                   onChange={(v) => {
@@ -309,7 +309,7 @@ export const Invoices: React.FC = () => {
                   setStatus(e.target.value);
                   setPage(1);
                 }}
-                className="w-auto"
+                className="flex-1 sm:flex-initial min-w-[120px] sm:w-auto"
               >
                 <option value="all">All Status</option>
                 {Object.values(InvoiceStatus).map((s) => (
@@ -322,7 +322,7 @@ export const Invoices: React.FC = () => {
               <Select
                 value={datePreset}
                 onChange={(e) => handleDatePreset(e.target.value as DatePreset)}
-                className="w-auto"
+                className="flex-1 sm:flex-initial min-w-[120px] sm:w-auto"
               >
                 <option value="all">All Dates</option>
                 <option value="today">Today</option>
@@ -342,7 +342,7 @@ export const Invoices: React.FC = () => {
                       setFromDate(e.target.value);
                       setPage(1);
                     }}
-                    className="rounded-xl border px-3 py-2 text-sm"
+                    className="flex-1 sm:flex-initial min-w-[130px] rounded-xl border px-3 py-2 text-sm"
                     style={{
                       background: "var(--subtle)",
                       borderColor: "var(--border)",
@@ -358,7 +358,7 @@ export const Invoices: React.FC = () => {
                       setToDate(e.target.value);
                       setPage(1);
                     }}
-                    className="rounded-xl border px-3 py-2 text-sm"
+                    className="flex-1 sm:flex-initial min-w-[130px] rounded-xl border px-3 py-2 text-sm"
                     style={{
                       background: "var(--subtle)",
                       borderColor: "var(--border)",
@@ -374,6 +374,7 @@ export const Invoices: React.FC = () => {
                   size="sm"
                   icon={FilterX}
                   onClick={resetFilters}
+                  className="shrink-0"
                 >
                   Clear
                 </Button>
@@ -383,7 +384,7 @@ export const Invoices: React.FC = () => {
             {/* Import/Export/New Sale used to live on the page header. That got
                 commented out with them still inside it, so they were
                 unreachable — they belong with the table anyway. */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0 justify-end sm:justify-start lg:justify-end">
               <Button
                 variant="secondary"
                 size="sm"

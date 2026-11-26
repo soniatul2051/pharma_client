@@ -4,11 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { offlineQueueCount } from '@/shared/lib/offlineQueue';
 import { trySyncOfflineInvoices } from '@/shared/lib/offlineSync';
 import { toast } from '@/shared/stores/toastStore';
+import { useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 
 /** FR-19.6 — surfaces the offline billing queue (see offlineQueue.ts /
  *  Billing.tsx) and drives auto-sync on reconnect so a cashier never has to
  *  know the mechanism exists unless there's actually something queued. */
 export const OfflineSyncBadge: React.FC = () => {
+  const enabled = useIsFeatureEnabled('offline_billing');
   const [count, setCount] = useState(offlineQueueCount());
   const [syncing, setSyncing] = useState(false);
   const queryClient = useQueryClient();
@@ -46,18 +48,19 @@ export const OfflineSyncBadge: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (count === 0) return null;
+  if (!enabled || count === 0) return null;
 
   return (
     <button
       onClick={runSync}
       disabled={syncing}
       title={`${count} sale${count === 1 ? '' : 's'} saved offline — click to retry sync`}
-      className="flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold disabled:opacity-60"
+      className="flex h-9 items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 text-xs font-bold disabled:opacity-60 shrink-0"
       style={{ borderColor: 'var(--warning-border, #F59E0B)', background: 'var(--warning-bg, #FFFBEB)', color: 'var(--warning, #B45309)' }}
     >
-      {syncing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <WifiOff className="h-3.5 w-3.5" />}
-      <span className="hidden sm:inline">{count} offline</span>
+      {syncing ? <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" /> : <WifiOff className="h-3.5 w-3.5 shrink-0" />}
+      <span className="lg:hidden">{count}</span>
+      <span className="hidden lg:inline">{count} offline</span>
     </button>
   );
 };

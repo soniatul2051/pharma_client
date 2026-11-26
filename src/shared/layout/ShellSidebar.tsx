@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Pill, X } from 'lucide-react';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, checkFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { getGroupedVisibleLinks, type NavigationLink } from '@/app/navigation';
 import { prefetchRoute } from '@/app/routes';
 import { Tooltip } from '../ui/Tooltip';
@@ -50,8 +50,14 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
   const location = useLocation();
   const currentUser = useSessionStore((s) => s.currentUser);
   const business = useSessionStore((s) => s.business);
+  const featureConfig = useSessionStore((s) => s.featureConfig);
   const { hasPermission } = usePermission();
-  const groups = getGroupedVisibleLinks(currentUser?.role ?? ('' as never), business?.enabledModules ?? ALL_OPTIONAL_MODULES, hasPermission);
+  const groups = getGroupedVisibleLinks(
+    currentUser?.role ?? ('' as never),
+    business?.enabledModules ?? ALL_OPTIONAL_MODULES,
+    hasPermission,
+    (key) => checkFeatureEnabled(key, featureConfig, business),
+  );
   const logoIsToggle = collapsed && !isMobile;
   const [logoHovered, setLogoHovered] = useState(false);
 
@@ -123,7 +129,13 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
             )}
 
             {group.links.map((link) => (
-              <NavEntry key={link.path} link={link} collapsed={collapsed} active={routeActive(location.pathname, link.path)} />
+              <NavEntry
+                key={link.path}
+                link={link}
+                collapsed={collapsed}
+                active={routeActive(location.pathname, link.path)}
+                onNavigate={isMobile ? onToggle : undefined}
+              />
             ))}
           </div>
         ))}
@@ -149,7 +161,17 @@ function SidebarInner({ collapsed, onToggle, isMobile = false }: { collapsed: bo
   );
 }
 
-function NavEntry({ link, collapsed, active }: { link: NavigationLink; collapsed: boolean; active: boolean }) {
+function NavEntry({
+  link,
+  collapsed,
+  active,
+  onNavigate,
+}: {
+  link: NavigationLink;
+  collapsed: boolean;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
   const Icon = link.icon;
 
   return (
@@ -157,6 +179,7 @@ function NavEntry({ link, collapsed, active }: { link: NavigationLink; collapsed
       <NavLink
         to={link.path}
         end={link.path === '/'}
+        onClick={onNavigate}
         // Every page is a separate chunk now, so a cold click would pay a
         // network round trip before anything renders. Pointing at the link is
         // a reliable signal of intent and buys enough time to fetch and parse

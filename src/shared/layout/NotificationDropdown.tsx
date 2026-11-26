@@ -3,6 +3,7 @@ import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import { listMyNotifications, markNotificationRead } from '@/features/notifications/api/notification.api';
+import { useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 
 const timeAgo = (iso: string) => {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -15,6 +16,7 @@ const timeAgo = (iso: string) => {
 };
 
 export const NotificationDropdown: React.FC = () => {
+  const enabled = useIsFeatureEnabled('notifications');
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -23,6 +25,7 @@ export const NotificationDropdown: React.FC = () => {
     queryKey: ['notifications', 'mine'],
     queryFn: () => listMyNotifications(),
     refetchInterval: 60_000,
+    enabled,
   });
 
   const markRead = useMutation({
@@ -37,6 +40,8 @@ export const NotificationDropdown: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  if (!enabled) return null;
 
   const unread = notifications.filter((n) => !n.isRead);
 
@@ -54,7 +59,7 @@ export const NotificationDropdown: React.FC = () => {
       </Tooltip>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[92vw] rounded-xl border shadow-xl overflow-hidden z-50" style={{ background: 'var(--surface)', borderColor: 'var(--border-soft)' }}>
+        <div className="fixed left-3 right-3 top-[60px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 rounded-xl border shadow-xl overflow-hidden z-50" style={{ background: 'var(--surface)', borderColor: 'var(--border-soft)' }}>
           <div className="flex items-center justify-between px-3.5 py-3 border-b" style={{ background: 'var(--subtle)', borderColor: 'var(--border-soft)' }}>
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--muted-text)' }}>
               Notifications

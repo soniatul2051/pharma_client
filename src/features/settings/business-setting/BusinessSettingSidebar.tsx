@@ -1,5 +1,6 @@
 import React from 'react';
-import { Building2, Landmark, ShieldCheck, Percent, FileText, Receipt } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Building2, Landmark, ShieldCheck, Percent, FileText, Receipt, Sliders } from 'lucide-react';
 import type { TabKey } from './types';
 
 export interface MenuItem {
@@ -62,6 +63,19 @@ export const BusinessSettingSidebar: React.FC<Props> = ({ businessName, business
           );
         })}
       </nav>
+
+      <div className="p-2 border-t border-slate-100">
+        <Link
+          to="/settings/features"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+        >
+          <Sliders className="h-4 w-4 shrink-0 text-indigo-600" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-none">Feature Management</p>
+            <p className="text-[10px] text-slate-400 mt-0.5 truncate">Enable or disable modules</p>
+          </div>
+        </Link>
+      </div>
     </div>
   );
 };

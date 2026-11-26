@@ -41,24 +41,24 @@ export const AccountDropdown: React.FC = () => {
     <div className="relative" ref={ref}>
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-lg border p-1.5 transition-colors hover:bg-[var(--subtle)]"
+        className="flex h-9 items-center gap-2 rounded-lg border px-1 lg:px-1.5 transition-colors hover:bg-[var(--subtle)] shrink-0"
         style={{ borderColor: 'var(--border-soft)' }}
       >
-        <div className="flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold" style={{ background: 'var(--indigo-tint2)', color: 'var(--indigo-600)' }}>
+        <div className="flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold shrink-0" style={{ background: 'var(--indigo-tint2)', color: 'var(--indigo-600)' }}>
           {initials}
         </div>
-        <div className="hidden md:flex flex-col text-left">
-          <span className="text-xs font-semibold leading-tight" style={{ color: 'var(--body)' }}>
+        <div className="hidden lg:flex flex-col text-left max-w-[120px] min-w-0">
+          <span className="text-xs font-semibold leading-tight truncate" style={{ color: 'var(--body)' }}>
             {currentUser?.name || 'User'}
           </span>
-          <span className="text-[9px] uppercase tracking-widest font-bold" style={{ color: 'var(--indigo-600)' }}>
+          <span className="text-[9px] uppercase tracking-widest font-bold truncate" style={{ color: 'var(--indigo-600)' }}>
             {currentUser ? ROLE_LABELS[currentUser.role] : ''}
           </span>
         </div>
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-56 rounded-xl border shadow-xl overflow-hidden z-50 py-1.5" style={{ background: 'var(--surface)', borderColor: 'var(--border-soft)' }}>
+        <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border shadow-xl overflow-hidden z-50 py-1.5" style={{ background: 'var(--surface)', borderColor: 'var(--border-soft)' }}>
           <div className="px-3.5 py-2 border-b" style={{ borderColor: 'var(--border-soft)' }}>
             <span className="block text-xs font-bold truncate" style={{ color: 'var(--body)' }}>{currentUser?.name}</span>
             <span className="block text-[10px] truncate" style={{ color: 'var(--faint)' }}>{currentUser?.email || currentUser?.phone}</span>

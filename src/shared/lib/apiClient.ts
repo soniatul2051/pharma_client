@@ -1,6 +1,10 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8030/api/v1';
+const LOCAL_API_URL = 'http://localhost:8030/api/v1';
+const PROD_API_URL =
+  import.meta.env.VITE_API_BASE_URL || 'https://pharma-backend-xx3f.onrender.com/api/v1';
+
+export const API_BASE_URL = import.meta.env.PROD ? PROD_API_URL : LOCAL_API_URL;
 const ACCESS_TOKEN_KEY = 'pharmacore_accessToken';
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
@@ -8,7 +12,7 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
 }
 
 export const apiClient = axios.create({
-  baseURL: BASE_URL,
+  baseURL: API_BASE_URL,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
   withCredentials: true,
@@ -47,7 +51,11 @@ apiClient.interceptors.response.use(
     const axiosError = error as { config?: RetryableRequestConfig; response?: { status?: number } };
     const originalRequest = axiosError.config;
 
-    if (!originalRequest || originalRequest.url?.includes(REFRESH_PATH)) {
+    if (
+      !originalRequest ||
+      originalRequest.url?.includes(REFRESH_PATH) ||
+      originalRequest.url?.includes('/auth/login')
+    ) {
       return Promise.reject(error);
     }
 

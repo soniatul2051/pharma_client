@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, Clock, CornerDownLeft, ArrowUp, ArrowDown, Command, Loader2, Compass } from 'lucide-react';
 import { Pill, Users, Truck, Receipt } from 'lucide-react';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, checkFeatureEnabled } from '@/features/auth/store/sessionStore';
+import { type FeatureKey } from '@/shared/features/featureRegistry';
 import { usePermission } from '@/shared/lib/usePermission';
 import { refLabel } from '@/shared/lib/refs';
 import { exitDelay } from '@/shared/lib/motion';
@@ -42,6 +43,7 @@ interface CategoryConfig {
   icon: IconType;
   /** RESOURCES value gating read access — matches the backend's requirePermission. */
   resource: string;
+  featureKey: FeatureKey;
   /** List route the results deep-link into. */
   route: string;
   fetch: (query: string) => Promise<ResultItem[]>;
@@ -153,6 +155,7 @@ const CATEGORIES: CategoryConfig[] = [
     label: 'Medicines',
     icon: Pill,
     resource: 'medicine_management',
+    featureKey: 'medicine_management',
     route: '/medicines',
     fetch: async (q) => {
       const res = await medicineApi.listMedicines({ search: q, limit: RESULTS_PER_CATEGORY, page: 1 });
@@ -170,6 +173,7 @@ const CATEGORIES: CategoryConfig[] = [
     label: 'Customers',
     icon: Users,
     resource: 'customer_management',
+    featureKey: 'customer_management',
     route: '/customers',
     fetch: async (q) => {
       const res = await customerApi.listCustomers({ search: q, limit: RESULTS_PER_CATEGORY, page: 1 });
@@ -187,6 +191,7 @@ const CATEGORIES: CategoryConfig[] = [
     label: 'Suppliers',
     icon: Truck,
     resource: 'supplier_management',
+    featureKey: 'supplier_management',
     route: '/suppliers',
     fetch: async (q) => {
       const res = await supplierApi.listSuppliers({ search: q, limit: RESULTS_PER_CATEGORY, page: 1 });
@@ -204,6 +209,7 @@ const CATEGORIES: CategoryConfig[] = [
     label: 'Invoices',
     icon: Receipt,
     resource: 'invoice_management',
+    featureKey: 'invoice_management',
     route: '/invoices',
     fetch: async (q) => {
       const res = await invoiceApi.listInvoices({ search: q, limit: RESULTS_PER_CATEGORY, page: 1 });
@@ -252,6 +258,7 @@ export const GlobalSearch: React.FC = () => {
   const { hasPermission } = usePermission();
   const currentUser = useSessionStore((s) => s.currentUser);
   const business = useSessionStore((s) => s.business);
+  const featureConfig = useSessionStore((s) => s.featureConfig);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
@@ -268,8 +275,13 @@ export const GlobalSearch: React.FC = () => {
   const debouncedQuery = useDebounced(query, DEBOUNCE_MS);
 
   const categories = useMemo(
-    () => CATEGORIES.filter((c) => hasPermission(c.resource, 'read')),
-    [hasPermission],
+    () =>
+      CATEGORIES.filter(
+        (c) =>
+          hasPermission(c.resource, 'read') &&
+          checkFeatureEnabled(c.featureKey, featureConfig, business),
+      ),
+    [hasPermission, featureConfig, business],
   );
 
   // A typed operator is the more explicit, more recent signal, so it wins over
@@ -289,7 +301,10 @@ export const GlobalSearch: React.FC = () => {
    * new function identities the render produces.
    */
   const visibleKeys = CATEGORIES.filter(
-    (c) => hasPermission(c.resource, 'read') && (!effectiveCategory || c.key === effectiveCategory),
+    (c) =>
+      hasPermission(c.resource, 'read') &&
+      checkFeatureEnabled(c.featureKey, featureConfig, business) &&
+      (!effectiveCategory || c.key === effectiveCategory),
   )
     .map((c) => c.key)
     .join(',');
@@ -309,6 +324,7 @@ export const GlobalSearch: React.FC = () => {
       (currentUser?.role ?? '') as Role,
       business?.enabledModules ?? ALL_OPTIONAL_MODULES,
       hasPermission,
+      (key) => checkFeatureEnabled(key, featureConfig, business),
     );
     return links
       .filter((l: NavigationLink) => l.name.toLowerCase().includes(raw) || l.key.toLowerCase().includes(raw))
@@ -318,7 +334,7 @@ export const GlobalSearch: React.FC = () => {
       })
       .slice(0, 5)
       .map((l) => ({ id: l.key, category: 'page' as const, title: l.name, subtitle: l.group, url: l.path }));
-  }, [query, effectiveCategory, currentUser, business, hasPermission]);
+  }, [query, effectiveCategory, currentUser, business, featureConfig, hasPermission]);
 
   const open = useCallback(() => {
     setRecent(loadRecent());
@@ -454,7 +470,7 @@ export const GlobalSearch: React.FC = () => {
         onClick={open}
         aria-label="Search everything"
         title="Search everything (⌘K)"
-        className="sm:hidden flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-[var(--subtle)]"
+        className="lg:hidden flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-[var(--subtle)] shrink-0"
         style={{ borderColor: 'var(--border-soft)', color: 'var(--secondary)' }}
       >
         <Search className="h-4 w-4" />
@@ -464,7 +480,7 @@ export const GlobalSearch: React.FC = () => {
         onClick={open}
         aria-label="Search everything"
         title="Search everything (⌘K)"
-        className="hidden sm:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 max-w-[220px] w-full transition-colors hover:opacity-80"
+        className="hidden lg:flex h-9 items-center gap-2 rounded-lg border px-2.5 w-44 xl:w-56 transition-colors hover:opacity-80 shrink-0"
         style={{ background: 'var(--subtle)', borderColor: 'var(--border-soft)' }}
       >
         <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--faint)' }} />
@@ -485,7 +501,7 @@ export const GlobalSearch: React.FC = () => {
 
   const overlay = isOpen ? (
     <div
-      className={`fixed inset-0 z-[100] flex items-start justify-center px-4 pt-[10vh] pb-6
+      className={`fixed inset-0 z-[100] flex items-start justify-center px-3 sm:px-4 pt-4 sm:pt-[10vh] pb-6
                   transition-opacity duration-200 ease-out motion-reduce:transition-none
                   ${shown ? 'opacity-100' : 'opacity-0'}`}
       style={{ background: 'var(--overlay)' }}

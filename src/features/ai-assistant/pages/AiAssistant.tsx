@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles, ShoppingCart, AlertTriangle, TrendingUp, Send, CheckCircle2, FileText, CreditCard, Activity } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -48,27 +49,34 @@ export function AiAssistant() {
 
   const branchId = activeBranchId || branches?.[0]?._id;
 
-  const { data: usage } = useQuery({ queryKey: ['ai-usage'], queryFn: aiApi.getAiUsage });
+  const { data: usage } = useQuery({
+    queryKey: ['ai-usage'],
+    queryFn: aiApi.getAiUsage,
+    retry: false,
+  });
 
-  const { data: pulse, isLoading: pulseLoading } = useQuery({
+  const { data: pulse, isLoading: pulseLoading, error: pulseError } = useQuery({
     queryKey: ['ai-pulse', branchId],
     queryFn: () => aiApi.askBusinessAssistant({ period: 'weekly', branchId }),
     enabled: tab === 'assistant',
+    retry: false,
   });
 
-  const { data: purchaseData, isLoading: purchaseLoading } = useQuery({
+  const { data: purchaseData, isLoading: purchaseLoading, error: purchaseError } = useQuery({
     queryKey: ['ai-purchase', branchId],
     queryFn: () => aiApi.getPurchaseAssistant({ branchId }),
     enabled: tab === 'purchase',
+    retry: false,
   });
 
-  const { data: expiryData, isLoading: expiryLoading } = useQuery({
+  const { data: expiryData, isLoading: expiryLoading, error: expiryError } = useQuery({
     queryKey: ['ai-expiry', branchId],
     queryFn: () => aiApi.getExpiryRisk({ branchId, horizonDays: 120 }),
     enabled: tab === 'expiry',
+    retry: false,
   });
 
-  const { data: forecastData, isLoading: forecastLoading } = useQuery({
+  const { data: forecastData, isLoading: forecastLoading, error: forecastError } = useQuery({
     queryKey: ['ai-forecast', branchId, forecastMedId, granularity],
     queryFn: () =>
       aiApi.getDemandForecast({
@@ -78,7 +86,18 @@ export function AiAssistant() {
         horizonPeriods: 4,
       }),
     enabled: tab === 'forecast',
+    retry: false,
   });
+
+  const activeTabError =
+    tab === 'assistant'
+      ? pulseError
+      : tab === 'purchase'
+        ? purchaseError
+        : tab === 'expiry'
+          ? expiryError
+          : forecastError;
+  const activeErrorMsg = activeTabError ? apiErrorMessage(activeTabError) : null;
 
   const runNl = async (qText?: string) => {
     const q = (qText ?? question).trim();
@@ -203,6 +222,23 @@ export function AiAssistant() {
           </button>
         ))}
       </div>
+
+      {activeErrorMsg && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+          <div className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            <span>{activeErrorMsg}</span>
+          </div>
+          {/subscription|trial/i.test(activeErrorMsg) && (
+            <Link
+              to="/plans"
+              className="rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700 transition-colors shrink-0"
+            >
+              View Plans
+            </Link>
+          )}
+        </div>
+      )}
 
       {tab === 'assistant' && (
         <div className="space-y-5">

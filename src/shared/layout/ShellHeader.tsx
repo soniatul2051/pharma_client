@@ -24,20 +24,21 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
 
   return (
     <header
-      className="shrink-0 select-none flex items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-5.5"
-      style={{ height: 60, background: 'var(--surface)', borderBottom: '1px solid var(--border-soft)' }}
+      className="shrink-0 select-none flex items-center gap-2 px-3 sm:gap-3 sm:px-4 lg:gap-4 lg:px-5.5 h-14 sm:h-[60px] min-w-0"
+      style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border-soft)' }}
     >
       <button
+        type="button"
         onClick={onMobileMenuOpen}
-        className="md:hidden shrink-0"
+        className="md:hidden shrink-0 flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-[var(--subtle)]"
         style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--secondary)' }}
-        aria-label="Menu"
+        aria-label="Open menu"
       >
         <Menu size={20} />
       </button>
 
-      <div className="flex flex-col justify-center min-w-0 flex-1">
-        <h1 className="truncate" style={{ fontSize: 16, fontWeight: 700, color: 'var(--sidebar-brand)', lineHeight: 1.2 }}>
+      <div className="flex flex-col justify-center min-w-[72px] flex-1">
+        <h1 className="truncate text-[15px] sm:text-base font-bold leading-tight" style={{ color: 'var(--sidebar-brand)' }}>
           {title}
         </h1>
         <p className="truncate hidden sm:block" style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--faint)', marginTop: 1 }}>
@@ -45,7 +46,7 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 ml-auto shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 ml-auto shrink-0 min-w-0">
         {/* Replaces a decorative input that had no handler behind it. */}
         <GlobalSearch />
 

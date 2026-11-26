@@ -1,4 +1,5 @@
 import React, { lazy } from 'react';
+import type { FeatureKey } from '@/shared/features/featureRegistry';
 
 /**
  * Route table — every page is code-split.
@@ -57,6 +58,7 @@ const Users = named(() => import('@/features/user'), 'Users');
 const SupportTickets = named(() => import('@/features/support'), 'SupportTickets');
 const SystemAdmin = named(() => import('@/features/system-admin'), 'SystemAdmin');
 const Settings = named(() => import('@/features/settings'), 'Settings');
+const FeatureManagement = named(() => import('@/features/settings'), 'FeatureManagement');
 const Plans = named(() => import('@/features/plans'), 'Plans');
 const PlanCheckout = named(() => import('@/features/plans'), 'Checkout');
 const AiAssistant = named(() => import('@/features/ai-assistant'), 'AiAssistant');
@@ -65,6 +67,7 @@ const OnboardingWizard = named(() => import('@/features/onboarding'), 'Onboardin
 export interface AppRouteDefinition {
   path: string;
   element: React.ReactElement;
+  featureKey?: FeatureKey;
   /**
    * Warms this route's chunk. The sidebar calls it on hover/focus, so by the
    * time the click lands the JS is usually already parsed — which is what
@@ -108,6 +111,7 @@ const PREFETCH: Record<string, () => Promise<unknown>> = {
   '/support': () => import('@/features/support'),
   '/admin': () => import('@/features/system-admin'),
   '/settings': () => import('@/features/settings'),
+  '/settings/features': () => import('@/features/settings'),
   '/plans': () => import('@/features/plans'),
   '/plans/:id/checkout': () => import('@/features/plans'),
   '/expiry-returns': () => import('@/features/expiry-return'),
@@ -123,9 +127,14 @@ export const prefetchRoute = (path: string): void => {
   void PREFETCH[path]?.().catch(() => undefined);
 };
 
-const withPrefetch = (path: string, element: React.ReactElement): AppRouteDefinition => ({
+const withPrefetch = (
+  path: string,
+  element: React.ReactElement,
+  featureKey?: FeatureKey,
+): AppRouteDefinition => ({
   path,
   element,
+  featureKey,
   prefetch: () => prefetchRoute(path),
 });
 
@@ -137,40 +146,41 @@ export const AUTH_ROUTES: AppRouteDefinition[] = [
 ];
 
 export const PROTECTED_ROUTES: AppRouteDefinition[] = [
-  withPrefetch('/', <Dashboard />),
-  withPrefetch('/medicines', <Medicines />),
-  withPrefetch('/inventory', <Inventory />),
-  withPrefetch('/customers', <Customers />),
-  withPrefetch('/billing', <Billing />),
-  withPrefetch('/cash-registers', <CashRegisters />),
-  withPrefetch('/invoices', <Invoices />),
-  withPrefetch('/suppliers', <Suppliers />),
-  withPrefetch('/purchase-orders', <PurchaseOrders />),
-  withPrefetch('/expiry-returns', <ExpiryReturns />),
-  withPrefetch('/rfq', <RFQs />),
-  withPrefetch('/stock-transfers', <StockTransfers />),
-  withPrefetch('/stock-audits', <StockAudits />),
-  withPrefetch('/recalls', <Recalls />),
-  withPrefetch('/schemes', <Schemes />),
-  withPrefetch('/wholesale', <WholesaleBilling />),
-  withPrefetch('/salesmen', <Salesmen />),
-  withPrefetch('/integrations', <IntegrationHub />),
-  withPrefetch('/prescriptions', <DoctorsAndPrescriptions />),
-  withPrefetch('/expenses', <Expenses />),
-  withPrefetch('/reports', <Reports />),
-  withPrefetch('/compliance', <Compliance />),
-  withPrefetch('/crm', <CRMAndMarketing />),
-  withPrefetch('/insurance-claims', <InsuranceClaims />),
-  withPrefetch('/hr', <HRAndPayroll />),
-  withPrefetch('/assets', <AssetsAndColdChain />),
-  withPrefetch('/online-store', <OnlineStoreAndSFA />),
-  withPrefetch('/branches', <Branches />),
-  withPrefetch('/users', <Users />),
-  withPrefetch('/support', <SupportTickets />),
-  withPrefetch('/admin', <SystemAdmin />),
-  withPrefetch('/settings', <Settings />),
-  withPrefetch('/plans', <Plans />),
-  withPrefetch('/plans/:id/checkout', <PlanCheckout />),
-  withPrefetch('/ai-assistant', <AiAssistant />),
-  withPrefetch('/onboarding', <OnboardingWizard />),
+  withPrefetch('/', <Dashboard />, 'dashboard'),
+  withPrefetch('/medicines', <Medicines />, 'medicine_management'),
+  withPrefetch('/inventory', <Inventory />, 'inventory_management'),
+  withPrefetch('/customers', <Customers />, 'customer_management'),
+  withPrefetch('/billing', <Billing />, 'retail_billing'),
+  withPrefetch('/cash-registers', <CashRegisters />, 'cash_register'),
+  withPrefetch('/invoices', <Invoices />, 'invoice_management'),
+  withPrefetch('/suppliers', <Suppliers />, 'supplier_management'),
+  withPrefetch('/purchase-orders', <PurchaseOrders />, 'purchase_orders'),
+  withPrefetch('/expiry-returns', <ExpiryReturns />, 'expiry_returns'),
+  withPrefetch('/rfq', <RFQs />, 'rfq_management'),
+  withPrefetch('/stock-transfers', <StockTransfers />, 'stock_transfers'),
+  withPrefetch('/stock-audits', <StockAudits />, 'stock_audit'),
+  withPrefetch('/recalls', <Recalls />, 'medicine_recall'),
+  withPrefetch('/schemes', <Schemes />, 'promotional_schemes'),
+  withPrefetch('/wholesale', <WholesaleBilling />, 'wholesale_billing'),
+  withPrefetch('/salesmen', <Salesmen />, 'salesman_management'),
+  withPrefetch('/integrations', <IntegrationHub />, 'integration_hub'),
+  withPrefetch('/prescriptions', <DoctorsAndPrescriptions />, 'doctors_prescriptions'),
+  withPrefetch('/expenses', <Expenses />, 'expenses'),
+  withPrefetch('/reports', <Reports />, 'accounting_ui'),
+  withPrefetch('/compliance', <Compliance />, 'compliance_management'),
+  withPrefetch('/crm', <CRMAndMarketing />, 'crm_marketing'),
+  withPrefetch('/insurance-claims', <InsuranceClaims />, 'insurance_claims'),
+  withPrefetch('/hr', <HRAndPayroll />, 'hr_payroll'),
+  withPrefetch('/assets', <AssetsAndColdChain />, 'assets_cold_chain'),
+  withPrefetch('/online-store', <OnlineStoreAndSFA />, 'online_store'),
+  withPrefetch('/branches', <Branches />, 'branch_management'),
+  withPrefetch('/users', <Users />, 'user_management'),
+  withPrefetch('/support', <SupportTickets />, 'support_tickets'),
+  withPrefetch('/admin', <SystemAdmin />, 'system_admin'),
+  withPrefetch('/settings', <Settings />, 'business_settings'),
+  withPrefetch('/settings/features', <FeatureManagement />, 'feature_management'),
+  withPrefetch('/plans', <Plans />, 'subscription_management'),
+  withPrefetch('/plans/:id/checkout', <PlanCheckout />, 'subscription_management'),
+  withPrefetch('/ai-assistant', <AiAssistant />, 'ai_business_assistant'),
+  withPrefetch('/onboarding', <OnboardingWizard />, 'business_settings'),
 ];

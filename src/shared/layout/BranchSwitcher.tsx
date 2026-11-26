@@ -68,13 +68,13 @@ export const BranchSwitcher: React.FC = () => {
   const canSwitch = isOwner && activeBranches.length > 1;
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative min-w-0" ref={ref}>
       <button
         type="button"
         onClick={() => canSwitch && setOpen((o) => !o)}
         disabled={switching}
         title={canSwitch ? 'Switch active branch' : currentBranch.name}
-        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors max-w-[130px] sm:max-w-[190px] ${
+        className={`flex h-9 items-center gap-1.5 rounded-lg border px-2 sm:px-2.5 text-xs font-semibold transition-colors max-w-[96px] sm:max-w-[150px] lg:max-w-[190px] ${
           canSwitch ? 'hover:bg-[var(--subtle)] cursor-pointer' : 'cursor-default'
         }`}
         style={{ borderColor: 'var(--border-soft)', color: 'var(--body)', background: 'var(--subtle)' }}
@@ -86,7 +86,7 @@ export const BranchSwitcher: React.FC = () => {
 
       {open && canSwitch && (
         <div
-          className="absolute right-0 mt-2 w-60 max-w-[90vw] rounded-xl border shadow-xl overflow-hidden z-50 py-1"
+          className="fixed left-3 right-3 top-[60px] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-60 rounded-xl border shadow-xl overflow-hidden z-50 py-1"
           style={{ background: 'var(--surface)', borderColor: 'var(--border-soft)' }}
         >
           <div className="px-3 py-1.5 border-b text-[10px] font-bold uppercase tracking-wider" style={{ borderColor: 'var(--border-soft)', color: 'var(--faint)' }}>

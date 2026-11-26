@@ -12,12 +12,12 @@
  * this narrow, read-mostly surface; a 401 just bounces back to the portal login.
  */
 import axios from 'axios';
+import { API_BASE_URL } from '@/shared/lib/apiClient';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8030/api/v1';
 const TOKEN_KEY = 'pharmacore_supplierPortal_accessToken';
 
 export const supplierPortalClient = axios.create({
-  baseURL: `${BASE_URL}/supplier-portal`,
+  baseURL: `${API_BASE_URL}/supplier-portal`,
   headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
