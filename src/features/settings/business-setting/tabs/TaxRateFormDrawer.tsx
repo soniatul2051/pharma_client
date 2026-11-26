@@ -95,7 +95,7 @@ export const TaxRateFormDrawer: React.FC<Props> = ({ initial, onClose, onSaved }
     >
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Tax Name" required>
             <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. GST 18%" />
           </FormField>
@@ -108,7 +108,7 @@ export const TaxRateFormDrawer: React.FC<Props> = ({ initial, onClose, onSaved }
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="Optional description" />
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Tax Class" required>
             <Select
               value={taxClass}
@@ -162,7 +162,7 @@ export const TaxRateFormDrawer: React.FC<Props> = ({ initial, onClose, onSaved }
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="HSN Code" hint="For goods">
             <Input value={hsnCode} onChange={(e) => setHsnCode(e.target.value)} placeholder="e.g. 3004" className="font-mono" />
           </FormField>

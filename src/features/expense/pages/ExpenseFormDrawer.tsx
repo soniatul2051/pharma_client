@@ -54,7 +54,7 @@ export const ExpenseFormDrawer: React.FC<{ onClose: () => void; onSaved: () => v
         <FormField label="Description" required>
           <Input required value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Monthly shop rent" />
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Amount" required>
             <Input type="number" min={0.01} step={0.01} required value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
           </FormField>

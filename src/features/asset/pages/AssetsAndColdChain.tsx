@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { refLabel } from '@/shared/lib/refs';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
 import type { Asset, ColdChainLog, ExcursionBatch } from '@/shared/types';
 import * as assetApi from '../api/asset.api';
 import { AssetFormDrawer } from './AssetFormDrawer';
@@ -18,12 +19,13 @@ import { AssetFormDrawer } from './AssetFormDrawer';
 type Tab = 'assets' | 'cold-chain' | 'pending-review';
 
 export const AssetsAndColdChain: React.FC = () => {
+  const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const [tab, setTab] = useState<Tab>('assets');
   const [formAsset, setFormAsset] = useState<Asset | null | undefined>(undefined);
 
   const { data: assets, isLoading: assetsLoading, refetch } = useQuery({
-    queryKey: ['assets'],
-    queryFn: () => assetApi.listAssets(),
+    queryKey: ['assets', activeBranchId],
+    queryFn: () => assetApi.listAssets(activeBranchId ?? undefined),
     enabled: tab === 'assets',
   });
 
@@ -48,8 +50,8 @@ export const AssetsAndColdChain: React.FC = () => {
     isLoading: excursionsLoading,
     refetch: refetchExcursions,
   } = useQuery({
-    queryKey: ['cold-chain-excursions'],
-    queryFn: () => assetApi.listExcursionBatches(),
+    queryKey: ['cold-chain-excursions', activeBranchId],
+    queryFn: () => assetApi.listExcursionBatches(activeBranchId ?? undefined),
   });
 
   const [clearingBatch, setClearingBatch] = useState<ExcursionBatch | null>(null);

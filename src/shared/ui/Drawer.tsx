@@ -115,7 +115,7 @@ export const Drawer: React.FC<DrawerProps> = ({ title, subtitle, onClose, childr
         style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
       >
         <div
-          className="flex justify-between items-start gap-4 px-6 py-4 border-b shrink-0"
+          className="flex justify-between items-start gap-4 px-4 sm:px-6 py-4 border-b shrink-0"
           style={{ borderColor: 'var(--border)' }}
         >
           <div className="min-w-0">
@@ -141,11 +141,11 @@ export const Drawer: React.FC<DrawerProps> = ({ title, subtitle, onClose, childr
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5">{children}</div>
 
         {footer && (
           <div
-            className="shrink-0 px-6 py-4 border-t flex items-center justify-end gap-2"
+            className="shrink-0 px-4 sm:px-6 py-4 border-t flex items-center justify-end gap-2 flex-wrap"
             style={{ borderColor: 'var(--border)' }}
           >
             {footer}

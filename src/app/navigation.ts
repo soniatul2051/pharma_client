@@ -28,6 +28,10 @@ import {
   UserRoundCog,
   Network,
   CreditCard,
+  RotateCcw,
+  ClipboardCheck,
+  ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { Role, OptionalModule } from '@/shared/types';
 
@@ -62,6 +66,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Dashboard', key: 'dashboard', path: '/', icon: LayoutDashboard, roles: [...ALL_ROLES], group: 'Main' },
 
   { name: 'Billing (POS)', key: 'billing', path: '/billing', icon: ShoppingCart, roles: BILLING_ROLES, group: 'Sales', resource: 'invoice_management' },
+  { name: 'Cash Registers', key: 'cashRegisters', path: '/cash-registers', icon: Landmark, roles: BILLING_ROLES, group: 'Sales', resource: 'invoice_management' },
   { name: 'Invoices', key: 'invoices', path: '/invoices', icon: Receipt, roles: BILLING_ROLES, group: 'Sales', resource: 'invoice_management' },
   { name: 'Customers', key: 'customers', path: '/customers', icon: Users, roles: [...ALL_ROLES], group: 'Sales', resource: 'customer_management' },
   { name: 'Insurance Claims', key: 'insuranceClaims', path: '/insurance-claims', icon: ShieldPlus, roles: FINANCE_ROLES, group: 'Sales', optionalModule: OptionalModule.INSURANCE, resource: 'insurance_management' },
@@ -73,16 +78,20 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory', resource: 'medicine_management' },
   // { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory' },
   { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS, resource: 'stock_transfer_management' },
+  { name: 'Stock Audits', key: 'stockAudits', path: '/stock-audits', icon: ClipboardCheck, roles: INVENTORY_ROLES, group: 'Inventory', resource: 'batch_management' },
+  { name: 'Medicine Recalls', key: 'recalls', path: '/recalls', icon: ShieldAlert, roles: INVENTORY_ROLES, group: 'Inventory', resource: 'batch_management' },
   { name: 'Assets & Cold-Chain', key: 'assets', path: '/assets', icon: Snowflake, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.ASSETS_COLD_CHAIN, resource: 'asset_management' },
 
   { name: 'Suppliers', key: 'suppliers', path: '/suppliers', icon: Truck, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'supplier_management' },
   { name: 'Purchase Orders', key: 'purchaseOrders', path: '/purchase-orders', icon: ClipboardList, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
+  { name: 'Expiry Returns', key: 'expiryReturns', path: '/expiry-returns', icon: RotateCcw, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
   { name: 'RFQ / Quote Comparison', key: 'rfq', path: '/rfq', icon: FileQuestion, roles: INVENTORY_ROLES, group: 'Purchasing', resource: 'purchase_order_management' },
 
   { name: 'Doctors & Prescriptions', key: 'prescriptions', path: '/prescriptions', icon: Stethoscope, roles: BILLING_ROLES, group: 'Patient Care', optionalModule: OptionalModule.PRESCRIPTIONS, resource: 'prescription_management' },
 
   { name: 'Expenses', key: 'expenses', path: '/expenses', icon: Wallet, roles: FINANCE_ROLES, group: 'Finance', resource: 'expense_management' },
   { name: 'Reports', key: 'reports', path: '/reports', icon: BarChart3, roles: FINANCE_ROLES, group: 'Finance', resource: 'report_management' },
+  { name: 'AI Assistant', key: 'aiAssistant', path: '/ai-assistant', icon: Sparkles, roles: [...MANAGEMENT_ROLES, Role.INVENTORY_MANAGER, Role.ACCOUNTANT], group: 'Finance' },
   { name: 'Compliance', key: 'compliance', path: '/compliance', icon: ShieldCheck, roles: FINANCE_ROLES, group: 'Finance', resource: 'compliance_management' },
 
   { name: 'CRM & Marketing', key: 'crm', path: '/crm', icon: Megaphone, roles: [...MANAGEMENT_ROLES, Role.MARKETING], group: 'People', optionalModule: OptionalModule.CRM, resource: 'crm_management' },
@@ -95,6 +104,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Integration Hub', key: 'integrations', path: '/integrations', icon: Network, roles: MANAGEMENT_ROLES, group: 'Organization', optionalModule: OptionalModule.INTEGRATION_HUB },
   { name: 'Plans & Billing', key: 'plans', path: '/plans', icon: CreditCard, roles: [Role.OWNER], group: 'Organization' },
   { name: 'Settings', key: 'settings', path: '/settings', icon: Settings, roles: MANAGEMENT_ROLES, group: 'Organization' },
+  { name: 'Setup Wizard', key: 'onboarding', path: '/onboarding', icon: Sparkles, roles: MANAGEMENT_ROLES, group: 'Organization' },
 ];
 
 export const getNavigationLink = (path: string) =>

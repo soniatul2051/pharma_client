@@ -58,7 +58,7 @@ export function PlansPage() {
 
   return (
     <div className="relative mx-auto px-4 py-6 select-none min-h-screen">
-      <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[300px] w-[600px] -translate-x-1/2 bg-teal-500/10 blur-[120px] rounded-full dark:bg-teal-500/5" />
+      <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[300px] w-full max-w-[600px] -translate-x-1/2 bg-teal-500/10 blur-[120px] rounded-full dark:bg-teal-500/5" />
       <div className="pointer-events-none absolute -top-40 right-10 -z-10 h-[250px] w-[250px] bg-emerald-500/10 blur-[100px] rounded-full dark:bg-emerald-500/5" />
 
       <div className="mb-8">

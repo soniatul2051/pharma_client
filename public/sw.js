@@ -10,7 +10,7 @@
 // "no network at checkout", not the service worker.
 const CACHE_NAME = 'pharmacore-shell-v1';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', (_event) => {
   self.skipWaiting();
 });
 

@@ -30,11 +30,15 @@ const Medicines = named(() => import('@/features/medicine'), 'Medicines');
 const Inventory = named(() => import('@/features/inventory'), 'Inventory');
 const Customers = named(() => import('@/features/customer'), 'Customers');
 const Billing = named(() => import('@/features/billing'), 'Billing');
+const CashRegisters = named(() => import('@/features/cash-register'), 'CashRegisters');
 const Invoices = named(() => import('@/features/invoice'), 'Invoices');
 const Suppliers = named(() => import('@/features/supplier'), 'Suppliers');
 const PurchaseOrders = named(() => import('@/features/purchase-order'), 'PurchaseOrders');
+const ExpiryReturns = named(() => import('@/features/expiry-return'), 'ExpiryReturns');
 const RFQs = named(() => import('@/features/rfq'), 'RFQs');
 const StockTransfers = named(() => import('@/features/stock-transfer'), 'StockTransfers');
+const StockAudits = named(() => import('@/features/stock-audit'), 'StockAudits');
+const Recalls = named(() => import('@/features/recall'), 'Recalls');
 const Schemes = named(() => import('@/features/scheme'), 'Schemes');
 const WholesaleBilling = named(() => import('@/features/wholesale'), 'WholesaleBilling');
 const Salesmen = named(() => import('@/features/salesman'), 'Salesmen');
@@ -55,6 +59,8 @@ const SystemAdmin = named(() => import('@/features/system-admin'), 'SystemAdmin'
 const Settings = named(() => import('@/features/settings'), 'Settings');
 const Plans = named(() => import('@/features/plans'), 'Plans');
 const PlanCheckout = named(() => import('@/features/plans'), 'Checkout');
+const AiAssistant = named(() => import('@/features/ai-assistant'), 'AiAssistant');
+const OnboardingWizard = named(() => import('@/features/onboarding'), 'OnboardingWizard');
 
 export interface AppRouteDefinition {
   path: string;
@@ -104,6 +110,12 @@ const PREFETCH: Record<string, () => Promise<unknown>> = {
   '/settings': () => import('@/features/settings'),
   '/plans': () => import('@/features/plans'),
   '/plans/:id/checkout': () => import('@/features/plans'),
+  '/expiry-returns': () => import('@/features/expiry-return'),
+  '/cash-registers': () => import('@/features/cash-register'),
+  '/stock-audits': () => import('@/features/stock-audit'),
+  '/recalls': () => import('@/features/recall'),
+  '/ai-assistant': () => import('@/features/ai-assistant'),
+  '/onboarding': () => import('@/features/onboarding'),
 };
 
 /** Warms the chunk behind a path, if there is one. Never throws. */
@@ -130,11 +142,15 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   withPrefetch('/inventory', <Inventory />),
   withPrefetch('/customers', <Customers />),
   withPrefetch('/billing', <Billing />),
+  withPrefetch('/cash-registers', <CashRegisters />),
   withPrefetch('/invoices', <Invoices />),
   withPrefetch('/suppliers', <Suppliers />),
   withPrefetch('/purchase-orders', <PurchaseOrders />),
+  withPrefetch('/expiry-returns', <ExpiryReturns />),
   withPrefetch('/rfq', <RFQs />),
   withPrefetch('/stock-transfers', <StockTransfers />),
+  withPrefetch('/stock-audits', <StockAudits />),
+  withPrefetch('/recalls', <Recalls />),
   withPrefetch('/schemes', <Schemes />),
   withPrefetch('/wholesale', <WholesaleBilling />),
   withPrefetch('/salesmen', <Salesmen />),
@@ -155,4 +171,6 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   withPrefetch('/settings', <Settings />),
   withPrefetch('/plans', <Plans />),
   withPrefetch('/plans/:id/checkout', <PlanCheckout />),
+  withPrefetch('/ai-assistant', <AiAssistant />),
+  withPrefetch('/onboarding', <OnboardingWizard />),
 ];

@@ -65,7 +65,7 @@ export const BranchFormDrawer: React.FC<{ branch?: Branch | null; onClose: () =>
         <FormField label="Branch Name" required>
           <Input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Downtown Branch" />
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Type">
             <Select value={form.type} onChange={(e) => set('type', e.target.value as BranchType)}>
               {Object.values(BranchType).map((t) => <option key={t} value={t}>{t}</option>)}
@@ -81,7 +81,7 @@ export const BranchFormDrawer: React.FC<{ branch?: Branch | null; onClose: () =>
         <FormField label="Address Line">
           <Input value={form.address?.addressLine} onChange={(e) => setAddress('addressLine', e.target.value)} />
         </FormField>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FormField label="City"><Input value={form.address?.city} onChange={(e) => setAddress('city', e.target.value)} /></FormField>
           <FormField label="State"><Input value={form.address?.state} onChange={(e) => setAddress('state', e.target.value)} /></FormField>
           <FormField label="Pin Code"><Input value={form.address?.pinCode} onChange={(e) => setAddress('pinCode', e.target.value)} /></FormField>

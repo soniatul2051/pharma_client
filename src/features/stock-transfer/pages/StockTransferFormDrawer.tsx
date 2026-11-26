@@ -90,7 +90,7 @@ export const StockTransferFormDrawer: React.FC<{ onClose: () => void; onSaved: (
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
 
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="From Branch" required>
             <Select value={fromBranchId} onChange={(e) => { setFromBranchId(e.target.value); setLines([]); }}>
               <option value="">Select…</option>

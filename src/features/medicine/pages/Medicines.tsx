@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, Download, ScrollText, BellRing, Layers, FilterX } from 'lucide-react';
+import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, Download, ScrollText, BellRing, Layers, FilterX, BookOpen } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -18,6 +18,7 @@ import { SCHEDULE_LABELS, type Medicine, type ScheduleType } from '@/shared/type
 import * as medicineApi from '../api/medicine.api';
 import * as notificationApi from '@/features/notifications/api/notification.api';
 import { MedicineFormDrawer } from './MedicineFormDrawer';
+import { GlobalCatalogDrawer } from './GlobalCatalogDrawer';
 import { BatchesDrawer } from './BatchesDrawer';
 import { StockLedgerTab } from './StockLedgerTab';
 import { BarcodeLabelModal } from '../components/BarcodeLabelModal';
@@ -59,6 +60,7 @@ export const Medicines: React.FC = () => {
   // Two datasets live on this page — the medicine master and the stock
   // batches held against it — and each supports import and export.
   const [ioModal, setIoModal] = useState<'import-medicines' | 'export-medicines' | 'import-batches' | 'export-batches' | null>(null);
+  const [globalCatalogOpen, setGlobalCatalogOpen] = useState(false);
   const [notifying, setNotifying] = useState<'low-stock' | 'expiring' | null>(null);
 
   const handleNotify = async (kind: 'low-stock' | 'expiring') => {
@@ -184,6 +186,9 @@ export const Medicines: React.FC = () => {
                     { label: 'Stock batches', hint: 'Opening stock for this branch', icon: Layers, onClick: () => setIoModal('import-batches') },
                   ]}
                 />
+                <Button variant="secondary" icon={BookOpen} onClick={() => setGlobalCatalogOpen(true)}>
+                  Global Catalog
+                </Button>
                 <Button icon={Plus} onClick={() => setFormMedicine(null)}>
                   Add Medicine
                 </Button>
@@ -452,6 +457,12 @@ export const Medicines: React.FC = () => {
             activeBranchId ? 'Stock for your active branch only.' : 'Stock across all branches.',
           ]}
           onClose={() => setIoModal(null)}
+        />
+      )}
+      {globalCatalogOpen && (
+        <GlobalCatalogDrawer
+          onClose={() => setGlobalCatalogOpen(false)}
+          onAdopted={refetch}
         />
       )}
     </div>

@@ -448,25 +448,37 @@ export const GlobalSearch: React.FC = () => {
   /* ── Trigger ──────────────────────────────────────────────────────────── */
 
   const trigger = (
-    <button
-      type="button"
-      onClick={open}
-      aria-label="Search everything"
-      title="Search everything (⌘K)"
-      className="hidden sm:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 max-w-[220px] w-full transition-colors hover:opacity-80"
-      style={{ background: 'var(--subtle)', borderColor: 'var(--border-soft)' }}
-    >
-      <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--faint)' }} />
-      <span className="flex-1 text-left truncate" style={{ fontSize: 12, color: 'var(--placeholder)' }}>
-        Search everything…
-      </span>
-      <span
-        className="flex items-center gap-0.5 rounded border px-1 shrink-0"
-        style={{ fontSize: 10, borderColor: 'var(--border-soft)', color: 'var(--faint)', fontFamily: 'var(--font-mono)' }}
+    <>
+      <button
+        type="button"
+        onClick={open}
+        aria-label="Search everything"
+        title="Search everything (⌘K)"
+        className="sm:hidden flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:bg-[var(--subtle)]"
+        style={{ borderColor: 'var(--border-soft)', color: 'var(--secondary)' }}
       >
-        <Command className="h-2.5 w-2.5" />K
-      </span>
-    </button>
+        <Search className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={open}
+        aria-label="Search everything"
+        title="Search everything (⌘K)"
+        className="hidden sm:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 max-w-[220px] w-full transition-colors hover:opacity-80"
+        style={{ background: 'var(--subtle)', borderColor: 'var(--border-soft)' }}
+      >
+        <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--faint)' }} />
+        <span className="flex-1 text-left truncate" style={{ fontSize: 12, color: 'var(--placeholder)' }}>
+          Search everything…
+        </span>
+        <span
+          className="flex items-center gap-0.5 rounded border px-1 shrink-0"
+          style={{ fontSize: 10, borderColor: 'var(--border-soft)', color: 'var(--faint)', fontFamily: 'var(--font-mono)' }}
+        >
+          <Command className="h-2.5 w-2.5" />K
+        </span>
+      </button>
+    </>
   );
 
   /* ── Overlay ──────────────────────────────────────────────────────────── */

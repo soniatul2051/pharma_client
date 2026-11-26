@@ -701,7 +701,7 @@ export const Billing: React.FC = () => {
                               <div className="text-[10.5px] font-bold text-amber-700 uppercase tracking-wider mb-1.5">
                                 Narcotics register — required for {l.medicine.scheduleType}
                               </div>
-                              <div className="grid grid-cols-3 gap-2">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <Input placeholder="Prescription No" value={l.prescriptionNo} onChange={(e) => updateLine(l.key, { prescriptionNo: e.target.value })} className="py-1.5! text-xs" />
                                 <Input placeholder="Doctor Name" value={l.doctorName} onChange={(e) => updateLine(l.key, { doctorName: e.target.value })} className="py-1.5! text-xs" />
                                 <Input placeholder="Buyer ID Proof" value={l.buyerIdProof} onChange={(e) => updateLine(l.key, { buyerIdProof: e.target.value })} className="py-1.5! text-xs" />

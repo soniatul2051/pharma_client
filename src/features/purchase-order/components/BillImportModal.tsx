@@ -210,6 +210,10 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
     setExtracting(true);
     try {
       const res = await purchaseOrderApi.extractBill(files);
+      const dup = (res as { duplicateWarning?: { isDuplicate: boolean; message?: string } }).duplicateWarning;
+      if (dup?.isDuplicate && dup.message) {
+        setError(dup.message);
+      }
       setRows(toRows(res.lines));
       setCandidatesByRow(res.lines.map((l) => l.candidates));
       setExtractedSupplierName(res.supplierNameGuess);

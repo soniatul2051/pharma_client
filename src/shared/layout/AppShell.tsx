@@ -28,7 +28,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return (
     // h-screen + overflow-hidden pins the shell to the viewport so the sidebar
     // nav and the page content scroll independently instead of the whole window
-    <div className="h-screen overflow-hidden flex" style={{ background: 'var(--page)', fontFamily: 'var(--font-ui)' }}>
+    <div className="h-dvh overflow-hidden flex" style={{ background: 'var(--page)', fontFamily: 'var(--font-ui)' }}>
       <ShellSidebar
         collapsed={collapsed}
         onToggle={toggleCollapsed}
@@ -45,7 +45,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               let its table scroll internally instead of growing the page. It
               costs nothing for pages that don't: content taller than the box
               still overflows into <main>'s own scroll. */}
-          <div className="p-1.5 pb-0  max-w-full w-full mx-auto h-full">{children}</div>
+          <div className="p-2 sm:p-2.5 pb-4 max-w-full w-full mx-auto h-full">{children}</div>
         </main>
       </div>
 
@@ -72,7 +72,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               style={{ color: isActive ? 'var(--indigo-600)' : 'var(--faint)', fontWeight: isActive ? 600 : 400 }}
             >
               <Icon className="h-5 w-5" />
-              <span className="text-[9px] mt-1">{link.name}</span>
+              <span className="text-[9px] mt-1 truncate max-w-full px-1">{link.name}</span>
             </Link>
           );
         })}

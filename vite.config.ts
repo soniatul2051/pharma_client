@@ -1,12 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
+const rootEnvDir = path.resolve(dirname, '..')
 
 export default defineConfig({
+  envDir: fs.existsSync(path.join(rootEnvDir, '.env')) ? rootEnvDir : dirname,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

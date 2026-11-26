@@ -79,7 +79,7 @@ export const AssetFormDrawer: React.FC<{ asset?: Asset | null; onClose: () => vo
         <FormField label="Type" required>
           <Input required value={type} onChange={(e) => setType(e.target.value)} placeholder="refrigerator" />
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Purchase Date">
             <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
           </FormField>

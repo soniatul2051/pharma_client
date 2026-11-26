@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -114,7 +114,11 @@ export const Reports: React.FC = () => {
   const [from, setFrom] = useState(firstOfMonth());
   const [to, setTo] = useState(today());
   const [appliedRange, setAppliedRange] = useState({ from: firstOfMonth(), to: today() });
-  const [branchFilter, setBranchFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState(activeBranchId ?? '');
+
+  useEffect(() => {
+    setBranchFilter(activeBranchId ?? '');
+  }, [activeBranchId]);
 
   const { data: branches } = useQuery({ queryKey: ['branches'], queryFn: branchApi.listBranches });
 

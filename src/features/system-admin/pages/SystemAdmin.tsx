@@ -9,6 +9,7 @@ import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { ScheduleType, SCHEDULE_LABELS, type NotificationTemplates } from '@/shared/types';
 import * as systemAdminApi from '../api/systemAdmin.api';
+import { StorageUsageCard } from '@/features/storage/components/StorageUsageCard';
 
 export const SystemAdmin: React.FC = () => {
   const [backingUp, setBackingUp] = useState(false);
@@ -234,6 +235,8 @@ export const SystemAdmin: React.FC = () => {
           <Button size="sm" onClick={handleSaveConfig} loading={savingConfig}>Save Configuration</Button>
         </div>
       </div>
+
+      <StorageUsageCard />
     </div>
   );
 };

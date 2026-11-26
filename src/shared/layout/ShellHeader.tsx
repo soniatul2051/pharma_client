@@ -5,6 +5,7 @@ import { getBreadcrumbLabel, getNavigationLink } from '@/app/navigation';
 import { NotificationDropdown } from './NotificationDropdown';
 import { AccountDropdown } from './AccountDropdown';
 import { OfflineSyncBadge } from './OfflineSyncBadge';
+import { BranchSwitcher } from './BranchSwitcher';
 import { GlobalSearch } from '@/shared/components/GlobalSearch';
 
 interface Props {
@@ -48,6 +49,7 @@ export const ShellHeader: React.FC<Props> = ({ onMobileMenuOpen }) => {
         {/* Replaces a decorative input that had no handler behind it. */}
         <GlobalSearch />
 
+        <BranchSwitcher />
         <OfflineSyncBadge />
         <NotificationDropdown />
         <AccountDropdown />

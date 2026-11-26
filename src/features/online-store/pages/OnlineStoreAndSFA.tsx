@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ShoppingBag, MapPin, X, Trash2 } from 'lucide-react';
+import { Plus, ShoppingBag, MapPin, X, Trash2, Briefcase } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
@@ -16,8 +16,9 @@ import * as customerApi from '@/features/customer/api/customer.api';
 import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as userApi from '@/features/user/api/user.api';
 import * as storeApi from '../api/onlineStore.api';
+import { SfaAdvancedPanel } from './SfaAdvancedPanel';
 
-type Tab = 'orders' | 'sfa';
+type Tab = 'orders' | 'sfa' | 'sfa-pro';
 const ORDER_STATUS_FLOW: OnlineOrderStatus[] = [
   OnlineOrderStatus.PLACED,
   OnlineOrderStatus.PACKED,
@@ -120,7 +121,7 @@ export const OnlineStoreAndSFA: React.FC = () => {
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
-        {([['orders', 'Orders', ShoppingBag], ['sfa', 'Field Visits', MapPin]] as const).map(([key, label, Icon]) => (
+        {([['orders', 'Orders', ShoppingBag], ['sfa', 'Field Visits', MapPin], ['sfa-pro', 'SFA Management', Briefcase]] as const).map(([key, label, Icon]) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -139,6 +140,8 @@ export const OnlineStoreAndSFA: React.FC = () => {
       )}
 
       {tab === 'sfa' && <SfaVisitsPanel />}
+
+      {tab === 'sfa-pro' && <SfaAdvancedPanel />}
 
       {showOrderForm && activeBranchId && (
         <NewOrderDrawer
@@ -299,7 +302,7 @@ const SfaVisitsPanel: React.FC = () => {
       </div>
       {showForm && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Visit Type" required>
               <Select value={visitType} onChange={(e) => setVisitType(e.target.value as VisitType)}>
                 <option value={VisitType.DOCTOR}>Doctor</option>

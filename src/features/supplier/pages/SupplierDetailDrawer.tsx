@@ -126,7 +126,7 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
           </div>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <StatCard icon={<Wallet className="h-4 w-4" />} label="Payable Balance" value={currency(supplier.payableBalance)} tone={supplier.payableBalance > 0 ? 'amber' : 'emerald'} />
             <StatCard icon={<TrendingUp className="h-4 w-4" />} label="Total Purchases" value={currency(supplier.stats?.totalPurchaseAmount ?? 0)} />
             <StatCard icon={<ShoppingCart className="h-4 w-4" />} label="Total Orders" value={String(supplier.stats?.totalOrders ?? 0)} />
@@ -157,7 +157,7 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
 
           {tab === 'overview' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 bg-white border border-slate-200 rounded-xl p-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white border border-slate-200 rounded-xl p-4">
                 <InfoRow icon={<Phone className="h-3 w-3" />} label="Phone" value={supplier.phone} />
                 <InfoRow icon={<Phone className="h-3 w-3" />} label="Alternate Number" value={supplier.alternateNumber} />
                 <InfoRow icon={<Mail className="h-3 w-3" />} label="Email" value={supplier.email} />
@@ -174,7 +174,7 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
               {supplier.contactPersons && supplier.contactPersons.length > 0 && (
                 <div className="bg-white border border-slate-200 rounded-xl p-4">
                   <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-3">Contact Persons</div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {supplier.contactPersons.map((cp, i) => (
                       <div key={i} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
                         <div className="text-sm font-semibold text-slate-700">{cp.name}</div>

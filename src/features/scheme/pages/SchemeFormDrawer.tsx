@@ -147,7 +147,7 @@ export const SchemeFormDrawer: React.FC<Props> = ({ scheme, onClose, onSaved }) 
         </FormField>
 
         {type === SchemeType.BUY_X_GET_Y ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Buy Quantity" required>
               <Input type="number" min={1} required value={buyQty} onChange={(e) => setBuyQty(Number(e.target.value))} />
             </FormField>
@@ -176,7 +176,7 @@ export const SchemeFormDrawer: React.FC<Props> = ({ scheme, onClose, onSaved }) 
           </FormField>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Start Date" hint="Optional — leave blank to start immediately">
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </FormField>

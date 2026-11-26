@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Boxes, Truck, IndianRupee, Package, AlertTriangle, CalendarClock } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -7,6 +7,7 @@ import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import { FormField, Select } from '@/shared/ui/Field';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
 import * as branchApi from '@/features/branch/api/branch.api';
 import * as reportApi from '@/features/reports/api/report.api';
 import * as inventoryApi from '../api/inventory.api';
@@ -20,12 +21,18 @@ const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractio
 const formatDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 
 export const Inventory: React.FC = () => {
+  const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const [tab, setTab] = useState<Tab>('overview');
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [branchFilter, setBranchFilter] = useState('');
+  const [branchFilter, setBranchFilter] = useState(activeBranchId ?? '');
   const [lowStockOnly, setLowStockOnly] = useState(false);
+
+  useEffect(() => {
+    setBranchFilter(activeBranchId ?? '');
+    setPage(1);
+  }, [activeBranchId]);
   const [selectedMedicineId, setSelectedMedicineId] = useState<string | null>(null);
 
   const [supplierSearch, setSupplierSearch] = useState('');

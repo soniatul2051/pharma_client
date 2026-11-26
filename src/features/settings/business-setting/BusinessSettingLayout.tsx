@@ -41,7 +41,29 @@ export const BusinessSettingLayout: React.FC = () => {
   const setActiveTab = (tab: TabKey) => setSearchParams({ tab });
 
   return (
-    <div className="flex items-start gap-5">
+    <div className="flex flex-col md:flex-row items-stretch md:items-start gap-4 md:gap-5">
+      <div className="md:hidden flex items-center gap-1.5 overflow-x-auto pb-1 shrink-0">
+        {MENU.map((item) => {
+          const Icon = item.icon;
+          const active = item.key === activeTab;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setActiveTab(item.key)}
+              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                active
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
       <aside className="w-[240px] shrink-0 hidden md:block sticky top-6 rounded-2xl overflow-hidden border border-slate-200 shadow-sm" style={{ maxHeight: 'calc(100vh - 3rem)' }}>
         <BusinessSettingSidebar
           businessName={business?.businessName ?? 'Business'}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Building2 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
@@ -18,8 +19,12 @@ import { BranchSummaryPanel } from '../components/BranchSummaryPanel';
  *  a card list on the left drives a full identity + Enter/Edit/Activate +
  *  analytics panel on the right, instead of a flat data-grid table. */
 export const Branches: React.FC = () => {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const currentUser = useSessionStore((s) => s.currentUser);
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const setActiveBranchId = useSessionStore((s) => s.setActiveBranchId);
+  const setCurrentUser = useSessionStore((s) => s.setCurrentUser);
   const isOwner = currentUser?.role === Role.OWNER;
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -40,12 +45,14 @@ export const Branches: React.FC = () => {
     setSwitchingId(branchId);
     try {
       await userApi.switchActiveBranch(branchId);
-      toast.success(`Switching to ${name}…`);
-      setTimeout(() => {
-        window.location.href = '/';
-      }, 400);
+      setActiveBranchId(branchId);
+      if (currentUser) setCurrentUser({ ...currentUser, activeBranchId: branchId });
+      await queryClient.invalidateQueries();
+      toast.success(`Switched to ${name}`);
+      navigate('/');
     } catch (err) {
       toast.error(apiErrorMessage(err, 'Could not switch branch.'));
+    } finally {
       setSwitchingId(null);
     }
   };

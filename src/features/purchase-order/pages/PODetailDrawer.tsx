@@ -121,7 +121,7 @@ export const PODetailDrawer: React.FC<{ po: PurchaseOrder; onClose: () => void }
           <div className="bg-amber-50/50 border border-amber-200 rounded-xl p-4 space-y-3">
             <h3 className="text-xs font-bold text-amber-700 uppercase tracking-wider">Goods Received Note</h3>
             {error && <div className="p-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label="Batch No" required>
                 <Input value={form.batchNo} onChange={(e) => setForm((f) => ({ ...f, batchNo: e.target.value }))} />
               </FormField>
@@ -129,7 +129,7 @@ export const PODetailDrawer: React.FC<{ po: PurchaseOrder; onClose: () => void }
                 <Input type="date" value={form.expiryDate} onChange={(e) => setForm((f) => ({ ...f, expiryDate: e.target.value }))} />
               </FormField>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <FormField label="Quantity" required>
                 <Input type="number" min={1} value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: Number(e.target.value) }))} />
               </FormField>
