@@ -453,9 +453,9 @@ export const Billing: React.FC = () => {
             dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
             status: share.invoice.status ?? completedInvoice.status,
           };
-        } catch {
+        } catch (shareErr) {
+          toast.error(apiErrorMessage(shareErr, 'Could not generate invoice link — make sure the latest backend is deployed.'));
           persisted = await invoiceApi.getInvoice(completedInvoice._id);
-          toast.info('Share link unavailable — sending persisted invoice totals on WhatsApp.');
         }
       } else {
         persisted = await invoiceApi.getInvoice(completedInvoice._id);

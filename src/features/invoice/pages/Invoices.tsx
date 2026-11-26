@@ -271,7 +271,8 @@ export const Invoices: React.FC = () => {
                                 dueAmount: share.invoice.dueAmount ?? i.dueAmount,
                                 status: share.invoice.status ?? i.status,
                               };
-                            } catch {
+                            } catch (shareErr) {
+                              toast.error(apiErrorMessage(shareErr, "Could not generate invoice link — make sure the latest backend is deployed."));
                               persisted = await invoiceApi.getInvoice(i._id);
                             }
                           } else {
