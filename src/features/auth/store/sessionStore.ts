@@ -62,7 +62,9 @@ export const checkFeatureEnabled = (
   const def = FEATURE_MAP.get(key);
   if (def?.mandatory) return true;
   if (featureConfig) {
-    return featureConfig.enabledFeatures.includes(key);
+    if (featureConfig.disabledFeatures?.includes(key)) return false;
+    if (featureConfig.enabledFeatures.includes(key)) return true;
+    return def?.defaultEnabled ?? true;
   }
   if (def?.legacyOptionalModule && business?.enabledModules) {
     return business.enabledModules.includes(def.legacyOptionalModule);
