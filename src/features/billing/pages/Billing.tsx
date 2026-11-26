@@ -28,10 +28,10 @@ import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
 import { ShareInvoiceModal } from '@/features/invoice/components/ShareInvoiceModal';
 import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from '@/features/invoice/lib/shareInvoice';
+import { computeBillingPreview, pickFefoPreviewBatch, round2 } from '@/features/invoice/lib/billingMath';
 import { refId } from '@/shared/lib/refs';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 // Mirrors scheme.service.ts combineDiscountPct — a manual line discount and a
 // scheme discount stack multiplicatively, not additively, so the POS preview
 // never disagrees with what the server actually bills.
@@ -148,8 +148,11 @@ export const Billing: React.FC = () => {
     let previewRate = 0;
     if (activeBranchId) {
       const batches = await medicineApi.listBatchesForMedicine(medicine._id, activeBranchId);
-      const usable = batches.find((b) => b.quantity > 0 && !b.isTemperatureExcursion);
+      const usable = pickFefoPreviewBatch(batches);
       previewRate = usable?.sellingPrice ?? 0;
+      if (usable && previewRate === 0) {
+        toast.info(`${medicine.name}: batch ${usable.batchNo} has ₹0 selling price.`);
+      }
     }
     setCart((prev) => [
       ...prev,
@@ -172,11 +175,14 @@ export const Billing: React.FC = () => {
 
   const removeLine = (key: string) => setCart((prev) => prev.filter((l) => l.key !== key));
 
-  const lineTaxable = (l: CartLine) => l.previewRate * l.quantity * (1 - effectiveDiscountPct(l) / 100);
-  const subtotal = cart.reduce((s, l) => s + l.previewRate * l.quantity, 0);
-  const discountTotal = cart.reduce((s, l) => s + l.previewRate * l.quantity * (effectiveDiscountPct(l) / 100), 0);
-  const gstTotal = cart.reduce((s, l) => s + (lineTaxable(l) * l.medicine.gstPercent) / 100, 0);
-  const previewGrandTotal = subtotal - discountTotal + gstTotal;
+  const { subtotal, discountTotal, gstTotal, preLoyaltyTotal: previewGrandTotal } = computeBillingPreview({
+    lines: cart.map((l) => ({
+      rate: l.previewRate,
+      quantity: l.quantity,
+      discountPct: effectiveDiscountPct(l),
+      gstPercent: l.medicine.gstPercent,
+    })),
+  });
   // Mirrors the server's redemption cap (loyalty.service.ts calculateRedemption,
   // 1 point = ₹1) so the payment section below is checked against the same
   // total the server will actually bill — otherwise a redeeming customer's
@@ -520,6 +526,7 @@ export const Billing: React.FC = () => {
           <div className="text-3xl font-extrabold text-slate-800">{currency(completedInvoice.grandTotal)}</div>
           <div className="flex justify-center gap-2">
             <Badge tone={completedInvoice.status === 'paid' ? 'emerald' : 'amber'}>{completedInvoice.status}</Badge>
+            <Badge tone="slate">Paid {currency(completedInvoice.paidAmount)}</Badge>
             {completedInvoice.dueAmount > 0 && <Badge tone="rose">Due {currency(completedInvoice.dueAmount)}</Badge>}
           </div>
           <div className="flex flex-wrap justify-center gap-2">

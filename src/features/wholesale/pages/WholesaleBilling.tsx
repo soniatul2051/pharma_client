@@ -20,9 +20,9 @@ import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
 import { ShareInvoiceModal } from '@/features/invoice/components/ShareInvoiceModal';
 import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from '@/features/invoice/lib/shareInvoice';
+import { computeBillingPreview, pickFefoPreviewBatch, round2 } from '@/features/invoice/lib/billingMath';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 const combineDiscountPct = (manualPct: number, schemePct: number) => round2(100 * (1 - (1 - manualPct / 100) * (1 - schemePct / 100)));
 
 interface CartLine {
@@ -96,7 +96,7 @@ export const WholesaleBilling: React.FC = () => {
     let batchRate = 0;
     if (activeBranchId) {
       const batches = await medicineApi.listBatchesForMedicine(medicine._id, activeBranchId);
-      const usable = batches.find((b) => b.quantity > 0 && !b.isTemperatureExcursion);
+      const usable = pickFefoPreviewBatch(batches);
       batchRate = usable?.sellingPrice ?? 0;
     }
     const { previewRate, usesWholesalePrice } = priceLine(medicine, 1);
@@ -124,11 +124,15 @@ export const WholesaleBilling: React.FC = () => {
     );
   const removeLine = (key: string) => setCart((prev) => prev.filter((l) => l.key !== key));
 
-  const lineTaxable = (l: CartLine) => l.previewRate * l.quantity * (1 - effectiveDiscountPct(l) / 100);
-  const subtotal = cart.reduce((s, l) => s + l.previewRate * l.quantity, 0);
-  const discountTotal = cart.reduce((s, l) => s + l.previewRate * l.quantity * (effectiveDiscountPct(l) / 100), 0);
-  const gstTotal = cart.reduce((s, l) => s + (lineTaxable(l) * l.medicine.gstPercent) / 100, 0);
-  const grandTotal = round2(subtotal - discountTotal + gstTotal + roundOff);
+  const { subtotal, discountTotal, gstTotal, grandTotal } = computeBillingPreview({
+    lines: cart.map((l) => ({
+      rate: l.previewRate,
+      quantity: l.quantity,
+      discountPct: effectiveDiscountPct(l),
+      gstPercent: l.medicine.gstPercent,
+    })),
+    roundOff,
+  });
   const paidTotal = paymentSplits.reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const balanceDue = Math.max(0, round2(grandTotal - paidTotal));
   const projectedOutstanding = customer ? round2(customer.outstandingDue + balanceDue) : 0;
