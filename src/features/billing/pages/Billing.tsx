@@ -4,7 +4,7 @@ import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   Search, Trash2, Plus, ShoppingCart, CheckCircle2, X, LayoutGrid, List,
   Clock, PauseCircle, Printer, MessageCircle, Mail, UserPlus, Users, Landmark,
-  LogIn, LogOut, Fingerprint,
+  LogIn, LogOut, Fingerprint, Share2,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
@@ -14,7 +14,7 @@ import { EmptyState } from '@/shared/ui/EmptyState';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore, isModuleEnabled } from '@/features/auth/store/sessionStore';
+import { useSessionStore, isModuleEnabled, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { Role, PaymentMode, PAYMENT_MODE_LABELS, ScheduleType, OptionalModule, type Medicine, type Customer, type Invoice } from '@/shared/types';
 import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as customerApi from '@/features/customer/api/customer.api';
@@ -26,6 +26,8 @@ import * as hrApi from '@/features/hr/api/hr.api';
 import { enqueueOfflineInvoice } from '@/shared/lib/offlineQueue';
 import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
+import { ShareInvoiceModal } from '@/features/invoice/components/ShareInvoiceModal';
+import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from '@/features/invoice/lib/shareInvoice';
 import { refId } from '@/shared/lib/refs';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -55,6 +57,9 @@ export const Billing: React.FC = () => {
   const business = useSessionStore((s) => s.business);
   const canOverrideExpired = currentUser ? OVERRIDE_ROLES.includes(currentUser.role) : false;
   const wholesaleEnabled = isModuleEnabled(OptionalModule.WHOLESALE);
+  const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [sharingWa, setSharingWa] = useState(false);
   const queryClient = useQueryClient();
 
   const [medSearch, setMedSearch] = useState('');
@@ -429,28 +434,35 @@ export const Billing: React.FC = () => {
     printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business));
   };
 
-  const shareMessage = (invoice: Invoice) =>
-    [
-      `Invoice: ${invoice.invNo ?? ''}`,
-      `Total: ${currency(invoice.grandTotal)}`,
-      `Paid: ${currency(invoice.paidAmount)}`,
-      ...(invoice.dueAmount > 0 ? [`Due: ${currency(invoice.dueAmount)}`] : []),
-      `Thank you for your business!`,
-    ].join('\n');
-
-  const handleShareWhatsApp = () => {
-    if (!completedInvoice) return;
-    const phone = (customer?.phone ?? '').replace(/\D/g, '');
-    const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
-    const params = new URLSearchParams({ text: shareMessage(completedInvoice) });
-    if (phone) params.set('phone', phone);
-    window.open(`${base}?${params.toString()}`, '_blank', 'noopener,noreferrer');
+  const handleShareWhatsApp = async () => {
+    if (!completedInvoice || sharingWa) return;
+    setSharingWa(true);
+    try {
+      const share = await invoiceApi.createInvoiceShare(completedInvoice._id);
+      const message = buildWhatsAppInvoiceMessage({
+        invoice: {
+          invNo: share.invoice.invNo ?? completedInvoice.invNo,
+          createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
+          grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
+          paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
+          dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
+          status: share.invoice.status ?? completedInvoice.status,
+        },
+        customerName: customer?.name,
+        pharmacyName: business?.businessName,
+        shareUrl: share.shareUrl,
+      });
+      openWhatsAppShare({ phone: customer?.phone, message });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
+    } finally {
+      setSharingWa(false);
+    }
   };
 
   const handleShareEmail = () => {
     if (!completedInvoice) return;
-    const subject = `Invoice ${completedInvoice.invNo ?? ''}`;
-    window.location.href = `mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage(completedInvoice))}`;
+    setShareModalOpen(true);
   };
 
   if (offlineQueuedAt) {
@@ -490,14 +502,26 @@ export const Billing: React.FC = () => {
             {completedInvoice.dueAmount > 0 && <Badge tone="rose">Due {currency(completedInvoice.dueAmount)}</Badge>}
           </div>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp}>WhatsApp</Button>
-            <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
+            {sharingEnabled && (
+              <>
+                <Button variant="secondary" size="sm" icon={MessageCircle} onClick={handleShareWhatsApp} loading={sharingWa}>WhatsApp</Button>
+                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share Invoice</Button>
+                <Button variant="secondary" size="sm" icon={Mail} onClick={handleShareEmail}>Email</Button>
+              </>
+            )}
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrintReceipt} disabled={!business}>Print</Button>
           </div>
           <Button onClick={resetSale} className="w-full">
             Start New Sale
           </Button>
         </div>
+        {shareModalOpen && (
+          <ShareInvoiceModal
+            invoice={completedInvoice}
+            customer={customer}
+            onClose={() => setShareModalOpen(false)}
+          />
+        )}
       </div>
     );
   }

@@ -11,6 +11,7 @@ import {
   FileText,
   FileType,
   FilterX,
+  Share2,
 } from "lucide-react";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
@@ -19,7 +20,7 @@ import { ExportMenu, downloadBlob } from "@/shared/ui/ExportMenu";
 import { Select } from "@/shared/ui/Field";
 import { StatusBadge } from "@/shared/ui/Badge";
 import { RowActionsMenu } from "@/shared/ui/RowActionsMenu";
-import { useSessionStore } from "@/features/auth/store/sessionStore";
+import { useSessionStore, useIsFeatureEnabled } from "@/features/auth/store/sessionStore";
 import { InvoiceStatus, type Invoice } from "@/shared/types";
 import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import * as invoiceApi from "../api/invoice.api";
@@ -28,6 +29,7 @@ import { InvoiceDetailDrawer } from "./InvoiceDetailDrawer";
 import { CancelInvoiceModal } from "../components/CancelInvoiceModal";
 import { CollectInvoicePaymentModal } from "../components/CollectInvoicePaymentModal";
 import { InvoiceBulkImportModal } from "../components/InvoiceBulkImportModal";
+import { ShareInvoiceModal } from "../components/ShareInvoiceModal";
 
 const currency = (n: number) =>
   `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
@@ -61,6 +63,7 @@ const EXPORT_FORMATS: {
 
 export const Invoices: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -76,6 +79,7 @@ export const Invoices: React.FC = () => {
   const [detail, setDetail] = useState<Invoice | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Invoice | null>(null);
   const [collectTarget, setCollectTarget] = useState<Invoice | null>(null);
+  const [shareTarget, setShareTarget] = useState<Invoice | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
   const handleDatePreset = (preset: DatePreset) => {
@@ -239,6 +243,15 @@ export const Invoices: React.FC = () => {
           </button>
           <RowActionsMenu
             actions={[
+              ...(sharingEnabled && i.status !== "draft"
+                ? [
+                    {
+                      label: "Share Invoice",
+                      icon: <Share2 className="w-3.5 h-3.5" />,
+                      onClick: () => setShareTarget(i),
+                    },
+                  ]
+                : []),
               ...(i.dueAmount > 0 && i.status !== "cancelled"
                 ? [
                     {
@@ -448,6 +461,12 @@ export const Invoices: React.FC = () => {
           onImported={() => {
             invalidate();
           }}
+        />
+      )}
+      {shareTarget && (
+        <ShareInvoiceModal
+          invoice={shareTarget}
+          onClose={() => setShareTarget(null)}
         />
       )}
     </div>

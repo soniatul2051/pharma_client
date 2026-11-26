@@ -98,6 +98,46 @@ export interface ConfirmDraftInvoiceInput {
 export const confirmDraftInvoice = (invoiceId: string, payload: ConfirmDraftInvoiceInput) =>
   unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/confirm`, payload));
 
+export interface InvoiceShareResult {
+  shareId: string;
+  shareUrl: string;
+  expiresAt: string;
+  version: number;
+  tokenPreview: string;
+  pdfStoredInStorage: boolean;
+  storageWarning?: string;
+  invoice: Pick<Invoice, '_id' | 'invNo' | 'grandTotal' | 'paidAmount' | 'dueAmount' | 'status' | 'createdAt'>;
+}
+
+export interface InvoiceShareRecord {
+  _id: string;
+  tokenPreview: string;
+  version: number;
+  expiresAt: string;
+  revokedAt?: string;
+  accessCount: number;
+  downloadCount: number;
+  requirePhoneLast4?: boolean;
+  createdAt: string;
+  createdBy?: { _id: string; name: string } | string;
+}
+
+export const createInvoiceShare = (
+  invoiceId: string,
+  payload?: { expiresInDays?: number; regenerate?: boolean; requirePhoneLast4?: boolean },
+) => unwrap<InvoiceShareResult>(apiClient.post(`/invoices/${invoiceId}/share`, payload ?? {}));
+
+export const listInvoiceShares = (invoiceId: string) =>
+  unwrap<InvoiceShareRecord[]>(apiClient.get(`/invoices/${invoiceId}/shares`));
+
+export const revokeInvoiceShare = (invoiceId: string, shareId: string) =>
+  unwrap<InvoiceShareRecord>(apiClient.delete(`/invoices/${invoiceId}/shares/${shareId}`));
+
+export const downloadInternalInvoicePdf = async (invoiceId: string): Promise<Blob> => {
+  const res = await apiClient.get(`/invoices/${invoiceId}/pdf`, { responseType: 'blob' });
+  return res.data as Blob;
+};
+
 export const cancelInvoice = (invoiceId: string, reason: string) =>
   unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/cancel`, { reason }));
 

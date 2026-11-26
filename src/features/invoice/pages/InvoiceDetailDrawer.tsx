@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2, Smartphone } from 'lucide-react';
+import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2, Smartphone, Share2 } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { FormField, Input, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { PAYMENT_MODE_LABELS, type Invoice } from '@/shared/types';
 import * as invoiceApi from '../api/invoice.api';
 import * as notificationApi from '@/features/notifications/api/notification.api';
@@ -15,6 +15,8 @@ import { invoiceToTemplateData } from '../lib/toTemplateData';
 import { printInvoiceTemplate } from '../lib/printInvoice';
 import { CancelInvoiceModal } from '../components/CancelInvoiceModal';
 import { CollectInvoicePaymentModal } from '../components/CollectInvoicePaymentModal';
+import { ShareInvoiceModal } from '../components/ShareInvoiceModal';
+import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from '../lib/shareInvoice';
 import { InvoiceQr } from '@/features/settings/business-setting/invoice-templates/InvoiceQr';
 import { QRCodeSVG } from 'qrcode.react';
 
@@ -31,8 +33,10 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const [generatingEInvoice, setGeneratingEInvoice] = useState(false);
   const [einvoiceResult, setEinvoiceResult] = useState<{ irn: string; qrCode: string } | null>(null);
   const [sendingReceipt, setSendingReceipt] = useState<'sms' | 'whatsapp' | 'email' | null>(null);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
 
   const business = useSessionStore((s) => s.business);
+  const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
 
   const { data: returns, refetch } = useQuery({
     queryKey: ['invoice-returns', invoice._id],
@@ -78,17 +82,30 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
     }
   };
 
-  const openWhatsAppDeepLink = () => {
-    const phone = (customer?.phone ?? '').replace(/\D/g, '');
-    const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
-    const params = new URLSearchParams({ text: shareMessage });
-    if (phone) params.set('phone', phone);
-    window.open(`${base}?${params.toString()}`, '_blank', 'noopener,noreferrer');
+  const openWhatsAppDeepLink = async () => {
+    try {
+      const share = await invoiceApi.createInvoiceShare(invoice._id);
+      const message = buildWhatsAppInvoiceMessage({
+        invoice: {
+          invNo: share.invoice.invNo ?? invoice.invNo,
+          createdAt: share.invoice.createdAt ?? invoice.createdAt,
+          grandTotal: share.invoice.grandTotal ?? invoice.grandTotal,
+          paidAmount: share.invoice.paidAmount ?? invoice.paidAmount,
+          dueAmount: share.invoice.dueAmount ?? invoice.dueAmount,
+          status: share.invoice.status ?? invoice.status,
+        },
+        customerName: customer?.name,
+        pharmacyName: business?.businessName,
+        shareUrl: share.shareUrl,
+      });
+      openWhatsAppShare({ phone: customer?.phone, message });
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
+    }
   };
 
   const openEmailDeepLink = () => {
-    const subject = `Invoice ${invoice.invNo ?? ''}`;
-    window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage)}`;
+    setShareModalOpen(true);
   };
 
   const handleGenerateEInvoice = async () => {
@@ -168,7 +185,12 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
               </Button>
             )}
             <Button variant="secondary" size="sm" icon={Smartphone} loading={sendingReceipt === 'sms'} disabled={!customer?.phone} onClick={() => handleSendReceipt('sms')}>SMS</Button>
-            <Button variant="secondary" size="sm" icon={MessageCircle} loading={sendingReceipt === 'whatsapp'} onClick={() => handleSendReceipt('whatsapp')}>WhatsApp</Button>
+            {sharingEnabled && (
+              <>
+                <Button variant="secondary" size="sm" icon={MessageCircle} loading={sendingReceipt === 'whatsapp'} onClick={() => void openWhatsAppDeepLink()}>WhatsApp</Button>
+                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>Share</Button>
+              </>
+            )}
             <Button variant="secondary" size="sm" icon={Mail} loading={sendingReceipt === 'email'} disabled={!customer?.email} onClick={() => handleSendReceipt('email')}>Email</Button>
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
               Print
@@ -336,6 +358,14 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
           invoice={invoice}
           onClose={() => setCollecting(false)}
           onCollected={() => { setCollecting(false); onChanged?.(); onClose(); }}
+        />
+      )}
+
+      {shareModalOpen && (
+        <ShareInvoiceModal
+          invoice={invoice}
+          customer={customer}
+          onClose={() => setShareModalOpen(false)}
         />
       )}
     </Drawer>

@@ -19,6 +19,9 @@ import { RealtimeProvider } from './RealtimeProvider';
 const SupplierPortalApp = lazy(() =>
   import('@/features/supplier-portal/SupplierPortalApp').then((m) => ({ default: m.SupplierPortalApp })),
 );
+const PublicInvoiceViewer = lazy(() =>
+  import('@/features/invoice/pages/PublicInvoiceViewer').then((m) => ({ default: m.PublicInvoiceViewer })),
+);
 
 
 // Restores a session from a persisted access token before the router
@@ -118,6 +121,15 @@ export const App: React.FC = () => {
             element={
               <Suspense fallback={<SessionLoadingScreen />}>
                 <SupplierPortalApp />
+              </Suspense>
+            }
+          />
+
+          <Route
+            path="/invoice/s/:token"
+            element={
+              <Suspense fallback={<SessionLoadingScreen />}>
+                <PublicInvoiceViewer />
               </Suspense>
             }
           />

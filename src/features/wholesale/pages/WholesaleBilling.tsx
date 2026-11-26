@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Search, Trash2, ShoppingCart, CheckCircle2, X, AlertTriangle, Users, Landmark } from 'lucide-react';
+import { Search, Trash2, ShoppingCart, CheckCircle2, X, AlertTriangle, Users, Landmark, Share2, MessageCircle, Printer } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { PaymentMode, PAYMENT_MODE_LABELS, type Medicine, type Customer, type Invoice } from '@/shared/types';
 import * as medicineApi from '@/features/medicine/api/medicine.api';
 import * as customerApi from '@/features/customer/api/customer.api';
@@ -16,6 +16,10 @@ import * as invoiceApi from '@/features/invoice/api/invoice.api';
 import type { InvoiceItemInput } from '@/features/invoice/api/invoice.api';
 import * as salesmanApi from '@/features/salesman/api/salesman.api';
 import * as schemeApi from '@/features/scheme/api/scheme.api';
+import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
+import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
+import { ShareInvoiceModal } from '@/features/invoice/components/ShareInvoiceModal';
+import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from '@/features/invoice/lib/shareInvoice';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -33,7 +37,11 @@ interface CartLine {
 export const WholesaleBilling: React.FC = () => {
   const navigate = useNavigate();
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const business = useSessionStore((s) => s.business);
+  const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
   const queryClient = useQueryClient();
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [sharingWa, setSharingWa] = useState(false);
 
   const [medSearch, setMedSearch] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -208,8 +216,68 @@ export const WholesaleBilling: React.FC = () => {
           {completedInvoice.commissionAmount ? (
             <Badge tone="sky">Commission {currency(completedInvoice.commissionAmount)}</Badge>
           ) : null}
+          <div className="flex flex-wrap justify-center gap-2">
+            {sharingEnabled && (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={MessageCircle}
+                  loading={sharingWa}
+                  onClick={async () => {
+                    if (sharingWa) return;
+                    setSharingWa(true);
+                    try {
+                      const share = await invoiceApi.createInvoiceShare(completedInvoice._id);
+                      const message = buildWhatsAppInvoiceMessage({
+                        invoice: {
+                          invNo: share.invoice.invNo ?? completedInvoice.invNo,
+                          createdAt: share.invoice.createdAt ?? completedInvoice.createdAt,
+                          grandTotal: share.invoice.grandTotal ?? completedInvoice.grandTotal,
+                          paidAmount: share.invoice.paidAmount ?? completedInvoice.paidAmount,
+                          dueAmount: share.invoice.dueAmount ?? completedInvoice.dueAmount,
+                          status: share.invoice.status ?? completedInvoice.status,
+                        },
+                        customerName: customer?.name,
+                        pharmacyName: business?.businessName,
+                        shareUrl: share.shareUrl,
+                      });
+                      openWhatsAppShare({ phone: customer?.phone, message });
+                    } catch (err) {
+                      toast.error(apiErrorMessage(err, 'Could not prepare WhatsApp invoice link.'));
+                    } finally {
+                      setSharingWa(false);
+                    }
+                  }}
+                >
+                  WhatsApp
+                </Button>
+                <Button variant="secondary" size="sm" icon={Share2} onClick={() => setShareModalOpen(true)}>
+                  Share Invoice
+                </Button>
+              </>
+            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Printer}
+              disabled={!business}
+              onClick={() =>
+                business && printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business))
+              }
+            >
+              Print
+            </Button>
+          </div>
           <Button onClick={resetSale} className="w-full">Start New Sale</Button>
         </div>
+        {shareModalOpen && (
+          <ShareInvoiceModal
+            invoice={completedInvoice}
+            customer={customer}
+            onClose={() => setShareModalOpen(false)}
+          />
+        )}
       </div>
     );
   }
