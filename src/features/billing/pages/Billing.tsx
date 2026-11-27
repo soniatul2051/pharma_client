@@ -437,7 +437,7 @@ export const Billing: React.FC = () => {
 
   const handlePrintReceipt = () => {
     if (!completedInvoice || !business) return;
-    printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business));
+    printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business, customer));
   };
 
   const handleShareWhatsApp = async () => {

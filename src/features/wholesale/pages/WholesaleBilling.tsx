@@ -278,7 +278,7 @@ export const WholesaleBilling: React.FC = () => {
               icon={Printer}
               disabled={!business}
               onClick={() =>
-                business && printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business))
+                business && printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(completedInvoice, business, customer))
               }
             >
               Print

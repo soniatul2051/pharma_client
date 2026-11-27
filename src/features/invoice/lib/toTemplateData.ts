@@ -18,9 +18,14 @@ const PAYMENT_STATUS_LABEL: Record<Invoice['status'], string> = {
 
 /** Maps a real Invoice (+ the business that issued it) into the shape every
  *  print template component expects. */
-export function invoiceToTemplateData(invoice: Invoice, business: Business): SampleInvoice {
+export function invoiceToTemplateData(
+  invoice: Invoice,
+  business: Business,
+  customerFallback?: { name?: string; phone?: string } | null,
+): SampleInvoice {
   const createdAt = new Date(invoice.createdAt);
-  const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
+  const populatedCustomer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
+  const customer = populatedCustomer ?? customerFallback ?? null;
 
   return {
     invNo: invoice.invNo ?? '—',

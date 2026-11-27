@@ -259,7 +259,7 @@ function SalesTab({ customer, business }: { customer: Customer; business: Return
               <td className="px-3 py-2.5 text-right">
                 {business && (
                   <button
-                    onClick={() => printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(inv, business))}
+                    onClick={() => printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(inv, business, customer))}
                     title="Print"
                     className="text-slate-400 hover:text-indigo-600"
                   >
