@@ -72,6 +72,9 @@ export interface BusinessAssistantResponse {
     revenue: number;
     invoiceCount: number;
     newDues: number;
+    totalPendingDues?: number;
+    unpaidInvoiceCount?: number;
+    customersWithPendingDuesCount?: number;
     batchesExpiringIn60d: number;
   };
   reply: string;

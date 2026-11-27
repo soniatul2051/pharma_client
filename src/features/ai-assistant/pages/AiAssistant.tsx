@@ -21,9 +21,32 @@ type Tab = 'assistant' | 'purchase' | 'expiry' | 'forecast';
 const NL_EXAMPLES = [
   'Show top selling medicines in last 30 days',
   'Which medicines are low on stock?',
-  'Total pending dues from customers',
+  'Find pending amount customers and unpaid invoices',
   'Branch performance last 30 days',
 ];
+
+const formatColLabel = (key: string) =>
+  key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+
+const CURRENCY_KEYS = new Set([
+  'totalPendingAmount',
+  'totalDue',
+  'pendingAmount',
+  'creditLimit',
+  'revenue',
+  'totalRevenue',
+  'avgBillValue',
+  'expenses',
+  'estimatedOperatingSurplus',
+]);
+
+const formatCellValue = (key: string, val: unknown) => {
+  if (val == null || val === '') return '—';
+  if (typeof val === 'number' && CURRENCY_KEYS.has(key)) {
+    return `₹${val.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  }
+  return String(val);
+};
 
 export function AiAssistant() {
   const qc = useQueryClient();
@@ -245,7 +268,16 @@ export function AiAssistant() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <KpiCard icon={TrendingUp} label="7d Revenue" value={`₹${(pulse?.metrics.revenue ?? 0).toFixed(0)}`} sub="Last 7 days" />
             <KpiCard icon={FileText} label="7d Invoices" value={String(pulse?.metrics.invoiceCount ?? 0)} sub="Billed invoices" />
-            <KpiCard icon={CreditCard} label="7d New Credit Dues" value={`₹${(pulse?.metrics.newDues ?? 0).toFixed(0)}`} sub="Pending receivables" />
+            <KpiCard
+              icon={CreditCard}
+              label="Total Pending Dues"
+              value={`₹${(pulse?.metrics.totalPendingDues ?? pulse?.metrics.newDues ?? 0).toFixed(0)}`}
+              sub={
+                pulse?.metrics.customersWithPendingDuesCount != null
+                  ? `${pulse.metrics.customersWithPendingDuesCount} customer(s) · ${pulse.metrics.unpaidInvoiceCount ?? 0} unpaid`
+                  : 'Pending receivables'
+              }
+            />
             <KpiCard icon={AlertTriangle} label="Expiring <= 60d" value={String(pulse?.metrics.batchesExpiringIn60d ?? 0)} sub="Batches at risk" />
           </div>
 
@@ -289,8 +321,8 @@ export function AiAssistant() {
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     {Object.entries(nlResult.summary).map(([k, v]) => (
                       <div key={k} className="rounded-lg bg-slate-50 p-3">
-                        <div className="text-[11px] uppercase text-slate-400">{k}</div>
-                        <div className="text-base font-bold text-slate-900">{String(v)}</div>
+                        <div className="text-[11px] uppercase text-slate-400">{formatColLabel(k)}</div>
+                        <div className="text-base font-bold text-slate-900">{formatCellValue(k, v)}</div>
                       </div>
                     ))}
                   </div>
@@ -301,7 +333,7 @@ export function AiAssistant() {
                       <thead>
                         <tr className="border-b border-slate-200 text-slate-500">
                           {Object.keys(nlResult.rows[0]).map((col) => (
-                            <th key={col} className="py-2 pr-4 font-semibold">{col}</th>
+                            <th key={col} className="py-2 pr-4 font-semibold">{formatColLabel(col)}</th>
                           ))}
                         </tr>
                       </thead>
@@ -309,7 +341,7 @@ export function AiAssistant() {
                         {nlResult.rows.map((row, idx) => (
                           <tr key={idx} className="border-b border-slate-100">
                             {Object.keys(nlResult.rows[0]).map((col) => (
-                              <td key={col} className="py-2 pr-4 text-slate-700">{String(row[col] ?? '—')}</td>
+                              <td key={col} className="py-2 pr-4 text-slate-700">{formatCellValue(col, row[col])}</td>
                             ))}
                           </tr>
                         ))}
