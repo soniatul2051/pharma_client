@@ -359,6 +359,7 @@ export interface Batch {
   freeQuantity?: string | null;
   rackLocation?: string;
   isTemperatureExcursion: boolean;
+  isRecalled?: boolean;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

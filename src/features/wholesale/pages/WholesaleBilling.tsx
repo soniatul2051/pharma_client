@@ -85,6 +85,8 @@ export const WholesaleBilling: React.FC = () => {
     const scheme = schemeByLineKey.get(l.key);
     return scheme ? combineDiscountPct(l.discountPct, scheme.discountPct) : l.discountPct;
   };
+  const lineTaxable = (l: CartLine) =>
+    round2(l.previewRate * l.quantity * (1 - effectiveDiscountPct(l) / 100));
 
   const priceLine = (medicine: Medicine, quantity: number) => {
     const usesWholesalePrice =
