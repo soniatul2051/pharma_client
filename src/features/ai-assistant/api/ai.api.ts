@@ -109,8 +109,52 @@ export const getDemandForecast = (params?: {
   horizonPeriods?: number;
 }) => unwrap<DemandForecastResponse>(apiClient.get('/ai/demand-forecast', { params }));
 
+export interface AiCommandRecipient {
+  customerId: string | null;
+  customerName: string;
+  phone: string;
+  unpaidInvoices: number;
+  invoiceNumbers: string;
+  pendingAmount: number;
+  message: string;
+  whatsappUrl: string | null;
+  status: 'ready' | 'missing_phone' | 'sent' | 'failed' | 'skipped_no_phone';
+  error?: string;
+}
+
+export interface AiCommandPurchaseRow {
+  medicineId: string;
+  medicineName: string;
+  unit: string;
+  currentStock: number;
+  reorderPoint: number;
+  daysOfCover: number;
+  suggestedQty: number;
+  estimatedRate: number;
+  estimatedCost: number;
+  urgency: 'critical' | 'high' | 'medium' | 'low';
+  supplierId: string | null;
+  supplierName: string;
+}
+
+export interface AiCommandResponse {
+  action: 'send_pending_whatsapp' | 'create_low_stock_purchase_report' | 'report_only';
+  executed: boolean;
+  explanation: string;
+  narration?: string;
+  summary: Record<string, unknown>;
+  recipients?: AiCommandRecipient[];
+  rows?: AiCommandPurchaseRow[] | Record<string, unknown>[];
+  createdDraftPos?: Array<{ poId: string; poNumber?: string; supplierName: string; itemCount: number }>;
+  plan?: { intent: string; periodDays: number; limit: number; explanation: string };
+  usedExternalAi: boolean;
+}
+
 export const runNlReport = (payload: { question: string; branchId?: string }) =>
   unwrap<NlReportResponse>(apiClient.post('/ai/nl-report', payload));
+
+export const runAiCommand = (payload: { prompt: string; branchId?: string; confirm?: boolean }) =>
+  unwrap<AiCommandResponse>(apiClient.post('/ai/command', payload));
 
 export const askBusinessAssistant = (payload: { period?: 'daily' | 'weekly'; question?: string; branchId?: string }) =>
   unwrap<BusinessAssistantResponse>(apiClient.post('/ai/business-assistant', payload));

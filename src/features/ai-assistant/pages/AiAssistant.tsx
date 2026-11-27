@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Sparkles, ShoppingCart, AlertTriangle, TrendingUp, Send, CheckCircle2, FileText, CreditCard, Activity } from 'lucide-react';
+import { Sparkles, ShoppingCart, AlertTriangle, TrendingUp, Send, CheckCircle2, FileText, CreditCard, Activity, MessageCircle, Download, Bot } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
@@ -23,6 +23,12 @@ const NL_EXAMPLES = [
   'Which medicines are low on stock?',
   'Find pending amount customers and unpaid invoices',
   'Branch performance last 30 days',
+];
+
+const COMMAND_EXAMPLES = [
+  'Send WhatsApp message to customers with pending amount',
+  'Create low stock inventory report needed for purchase',
+  'Create draft purchase order for low stock medicines',
 ];
 
 const formatColLabel = (key: string) =>
@@ -55,6 +61,10 @@ export function AiAssistant() {
   const [question, setQuestion] = useState('');
   const [nlResult, setNlResult] = useState<aiApi.NlReportResponse | null>(null);
   const [nlLoading, setNlLoading] = useState(false);
+
+  const [commandPrompt, setCommandPrompt] = useState('');
+  const [commandResult, setCommandResult] = useState<aiApi.AiCommandResponse | null>(null);
+  const [commandLoading, setCommandLoading] = useState(false);
 
   const [selectedMeds, setSelectedMeds] = useState<Record<string, boolean>>({});
   const [supplierId, setSupplierId] = useState('');
@@ -136,6 +146,55 @@ export function AiAssistant() {
     } finally {
       setNlLoading(false);
     }
+  };
+
+  const runCommand = async (promptText?: string, confirm = false) => {
+    const p = (promptText ?? commandPrompt).trim();
+    if (!p) return;
+    setCommandPrompt(p);
+    setCommandLoading(true);
+    try {
+      const res = await aiApi.runAiCommand({ prompt: p, branchId, confirm });
+      setCommandResult(res);
+      qc.invalidateQueries({ queryKey: ['ai-usage'] });
+      if (confirm && res.action === 'send_pending_whatsapp') {
+        toast.success(`WhatsApp automation completed (${res.summary.sentCount ?? 0} sent).`);
+      } else if (res.createdDraftPos && res.createdDraftPos.length > 0) {
+        toast.success(`Created ${res.createdDraftPos.length} draft purchase order(s).`);
+      }
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setCommandLoading(false);
+    }
+  };
+
+  const downloadLowStockCsv = (rows: aiApi.AiCommandPurchaseRow[]) => {
+    const headers = ['Medicine', 'Unit', 'Current Stock', 'Reorder Point', 'Days Of Cover', 'Suggested Qty', 'Est. Rate', 'Est. Cost', 'Urgency', 'Supplier'];
+    const csvRows = [
+      headers.join(','),
+      ...rows.map((r) =>
+        [
+          `"${r.medicineName.replace(/"/g, '""')}"`,
+          r.unit,
+          r.currentStock,
+          r.reorderPoint,
+          r.daysOfCover,
+          r.suggestedQty,
+          r.estimatedRate,
+          r.estimatedCost,
+          r.urgency,
+          `"${r.supplierName.replace(/"/g, '""')}"`,
+        ].join(','),
+      ),
+    ];
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `low-stock-purchase-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleCreateDraftPo = async () => {
@@ -284,6 +343,199 @@ export function AiAssistant() {
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 text-sm text-slate-700">
             <div className="font-semibold text-indigo-900 mb-1">Weekly Business Pulse</div>
             {pulseLoading ? 'Analyzing business metrics…' : pulse?.reply}
+          </div>
+
+          <div className="rounded-xl border border-indigo-200 bg-white p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bot className="h-4 w-4 text-indigo-600" />
+                <div className="text-sm font-semibold text-slate-900">AI Admin Automation &amp; Action Prompts</div>
+              </div>
+              <Badge tone="indigo">Admin Only</Badge>
+            </div>
+            <p className="text-xs text-slate-500">
+              Instruct the assistant to send WhatsApp payment reminders to pending-amount customers or generate a low-stock purchase report &amp; draft POs.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                value={commandPrompt}
+                onChange={(e) => setCommandPrompt(e.target.value)}
+                placeholder="e.g. Send WhatsApp message to customers with pending amount"
+                onKeyDown={(e) => e.key === 'Enter' && runCommand(undefined, false)}
+              />
+              <Button onClick={() => runCommand(undefined, false)} disabled={commandLoading}>
+                <Send className="h-4 w-4 mr-1.5" />
+                {commandLoading ? 'Running…' : 'Run Prompt'}
+              </Button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {COMMAND_EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  onClick={() => runCommand(ex, false)}
+                  className="text-xs px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
+
+            {commandResult && (
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-slate-500">
+                    Action: <span className="font-semibold text-slate-800">{commandResult.action}</span> · {commandResult.explanation}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {commandResult.action === 'send_pending_whatsapp' &&
+                      !commandResult.executed &&
+                      (commandResult.recipients?.some((r) => r.whatsappUrl) ?? false) && (
+                        <Button size="sm" onClick={() => runCommand(commandPrompt, true)} disabled={commandLoading}>
+                          <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
+                          Confirm &amp; Send WhatsApp Reminders
+                        </Button>
+                      )}
+                    {commandResult.action === 'create_low_stock_purchase_report' &&
+                      commandResult.rows &&
+                      commandResult.rows.length > 0 && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => downloadLowStockCsv(commandResult.rows as aiApi.AiCommandPurchaseRow[])}
+                          >
+                            <Download className="h-3.5 w-3.5 mr-1.5" />
+                            Export CSV
+                          </Button>
+                          {(!commandResult.createdDraftPos || commandResult.createdDraftPos.length === 0) && (
+                            <Button
+                              size="sm"
+                              onClick={() => runCommand('Create draft purchase order for low stock medicines', true)}
+                              disabled={commandLoading}
+                            >
+                              <ShoppingCart className="h-3.5 w-3.5 mr-1.5" />
+                              Create Draft PO(s)
+                            </Button>
+                          )}
+                        </>
+                      )}
+                  </div>
+                </div>
+
+                {commandResult.narration && (
+                  <div className="rounded-lg bg-indigo-50/60 p-3 text-xs text-slate-700">{commandResult.narration}</div>
+                )}
+
+                {Object.keys(commandResult.summary).length > 0 && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    {Object.entries(commandResult.summary).map(([k, v]) => (
+                      <div key={k} className="rounded-lg bg-slate-50 p-3">
+                        <div className="text-[11px] uppercase text-slate-400">{formatColLabel(k)}</div>
+                        <div className="text-base font-bold text-slate-900">
+                          {k === 'estimatedTotalCost' || k === 'totalPendingAmount'
+                            ? `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+                            : String(v)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {commandResult.createdDraftPos && commandResult.createdDraftPos.length > 0 && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 space-y-1">
+                    <div className="font-semibold">Draft Purchase Orders Created:</div>
+                    {commandResult.createdDraftPos.map((po) => (
+                      <div key={po.poId}>
+                        • {po.poNumber || po.poId} — {po.supplierName} ({po.itemCount} items)
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {commandResult.recipients && commandResult.recipients.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-slate-200 text-slate-500">
+                          <th className="py-2 pr-3 font-semibold">Customer</th>
+                          <th className="py-2 pr-3 font-semibold">Phone</th>
+                          <th className="py-2 pr-3 font-semibold">Unpaid Invoices</th>
+                          <th className="py-2 pr-3 font-semibold">Pending Amount</th>
+                          <th className="py-2 pr-3 font-semibold">Status</th>
+                          <th className="py-2 pr-3 font-semibold">WhatsApp</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {commandResult.recipients.map((r, idx) => (
+                          <tr key={r.customerId ?? idx} className="border-b border-slate-100">
+                            <td className="py-2 pr-3 font-semibold text-slate-800">{r.customerName}</td>
+                            <td className="py-2 pr-3 text-slate-600">{r.phone}</td>
+                            <td className="py-2 pr-3 text-slate-600">{r.invoiceNumbers}</td>
+                            <td className="py-2 pr-3 font-semibold text-rose-600">₹{r.pendingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                            <td className="py-2 pr-3">
+                              <Badge tone={r.status === 'sent' || r.status === 'ready' ? 'emerald' : r.status === 'failed' ? 'rose' : 'amber'}>
+                                {r.status.replace(/_/g, ' ')}
+                              </Badge>
+                              {r.error && <div className="text-[10px] text-rose-600 mt-0.5">{r.error}</div>}
+                            </td>
+                            <td className="py-2 pr-3">
+                              {r.whatsappUrl ? (
+                                <a
+                                  href={r.whatsappUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-emerald-700 hover:underline font-medium"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
+                                  Open Chat
+                                </a>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {commandResult.action === 'create_low_stock_purchase_report' &&
+                  commandResult.rows &&
+                  commandResult.rows.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500">
+                            <th className="py-2 pr-3 font-semibold">Medicine</th>
+                            <th className="py-2 pr-3 font-semibold">Stock / ROP</th>
+                            <th className="py-2 pr-3 font-semibold">Cover</th>
+                            <th className="py-2 pr-3 font-semibold">Suggested Qty</th>
+                            <th className="py-2 pr-3 font-semibold">Est. Cost</th>
+                            <th className="py-2 pr-3 font-semibold">Urgency</th>
+                            <th className="py-2 pr-3 font-semibold">Supplier</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(commandResult.rows as aiApi.AiCommandPurchaseRow[]).map((r) => (
+                            <tr key={r.medicineId} className="border-b border-slate-100">
+                              <td className="py-2 pr-3 font-semibold text-slate-800">{r.medicineName}</td>
+                              <td className="py-2 pr-3 text-slate-600">{r.currentStock} / {r.reorderPoint} {r.unit}</td>
+                              <td className="py-2 pr-3 text-slate-600">{r.daysOfCover}d</td>
+                              <td className="py-2 pr-3 font-semibold text-indigo-600">{r.suggestedQty} {r.unit}</td>
+                              <td className="py-2 pr-3 text-slate-700">₹{r.estimatedCost.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</td>
+                              <td className="py-2 pr-3">
+                                <Badge tone={r.urgency === 'critical' ? 'rose' : r.urgency === 'high' ? 'amber' : 'indigo'}>{r.urgency}</Badge>
+                              </td>
+                              <td className="py-2 pr-3 text-slate-600">{r.supplierName}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+              </div>
+            )}
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
