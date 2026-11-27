@@ -131,7 +131,7 @@ export const SubmitClaimDrawer: React.FC<{ onClose: () => void; onSaved: () => v
             <FormField label="Policy Number" required>
               <Input value={policyNo} onChange={(e) => setPolicyNo(e.target.value)} />
             </FormField>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField label="Insurer Name">
                 <Input value={insurerName} onChange={(e) => setInsurerName(e.target.value)} />
               </FormField>

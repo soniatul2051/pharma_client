@@ -50,12 +50,12 @@ export const SupplierPortalDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-100 font-sans">
-      <header className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><Truck className="h-4.5 w-4.5" /></div>
-          <div>
-            <div className="text-sm font-bold text-slate-800">{profile?.name ?? supplierUser?.name}</div>
-            <div className="text-[11px] text-slate-400">Supplier Portal · {supplierUser?.email}</div>
+      <header className="bg-white border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="h-9 w-9 shrink-0 rounded-xl bg-indigo-600 text-white flex items-center justify-center"><Truck className="h-4.5 w-4.5" /></div>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-800 truncate">{profile?.name ?? supplierUser?.name}</div>
+            <div className="text-[11px] text-slate-400 truncate">Supplier Portal · {supplierUser?.email}</div>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -70,7 +70,7 @@ export const SupplierPortalDashboard: React.FC = () => {
       </header>
 
       <main className="max-w-5xl mx-auto p-5 space-y-4">
-        <div className="flex items-center gap-1.5 border-b border-slate-200">
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
           {([
             ['orders', 'Purchase Orders', ClipboardList],
             ['invoices', 'My Invoices', FileUp],

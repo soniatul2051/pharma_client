@@ -72,10 +72,10 @@ export const SupplierPortalTab: React.FC<{ supplierId: string }> = ({ supplierId
             <Button size="sm" icon={UserPlus} onClick={() => setShowCreate(true)}>Create Login</Button>
           </div>
         ) : (
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-semibold text-slate-800">{portalUser.name}</div>
-              <div className="text-xs text-slate-500">{portalUser.email}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-slate-800 truncate">{portalUser.name}</div>
+              <div className="text-xs text-slate-500 truncate">{portalUser.email}</div>
               <div className="text-[11px] text-slate-400 mt-0.5">
                 {portalUser.lastLoginAt ? `Last login ${new Date(portalUser.lastLoginAt).toLocaleDateString('en-IN')}` : 'Never logged in yet'}
               </div>

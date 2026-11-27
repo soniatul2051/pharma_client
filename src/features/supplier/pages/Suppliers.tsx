@@ -110,7 +110,7 @@ export const Suppliers: React.FC = () => {
         subtitle="Supplier master, purchase history, payments, and payables tracking"
       /> */}
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200 shrink-0">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 shrink-0">
         {([['all', 'All Suppliers', Truck], ['payables', 'Payables', Wallet], ['performance', 'Performance', Gauge]] as const).map(([key, label, Icon]) => (
           <button
             key={key}

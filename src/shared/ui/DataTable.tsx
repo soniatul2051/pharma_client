@@ -163,7 +163,7 @@ export function DataTable<T>({
 
       {/* ── Mobile: stacked label/value cards ── */}
       {mobileCards && (
-        <div className={`sm:hidden ${scrollable ? 'flex-1 overflow-y-auto' : ''}`}>
+        <div className={`lg:hidden ${scrollable ? 'flex-1 overflow-y-auto' : ''}`}>
           {loading ? (
             Array.from({ length: SKELETON_ROWS }).map((_, ri) => (
               <div key={ri} className="px-4 py-3 border-b border-slate-100 space-y-2">
@@ -223,7 +223,7 @@ export function DataTable<T>({
 
       {/* ── Desktop table ── */}
       <div
-        className={`${mobileCards ? 'hidden sm:block' : ''} ${
+        className={`${mobileCards ? 'hidden lg:block' : ''} ${
           scrollable ? 'flex-1 overflow-auto' : 'overflow-x-auto'
         }`}
       >
@@ -298,7 +298,7 @@ export function DataTable<T>({
                     key={key}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={`${isSelected ? 'bg-indigo-50/60' : ''} ${
-                      onRowClick ? 'hover:bg-slate-50/80 dark:hover:bg-(--card) cursor-pointer transition-colors' : 'hover:bg-slate-50/50 dark:hover:bg-(--card) transition-colors'
+                      onRowClick ? 'hover:bg-slate-50 cursor-pointer transition-colors' : 'hover:bg-slate-50 transition-colors'
                     }`}
                   >
                     {selectable && (

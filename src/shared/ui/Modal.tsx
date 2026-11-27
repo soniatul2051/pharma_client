@@ -20,7 +20,7 @@ export const Modal: React.FC<ModalProps> = ({ title, onClose, children, footer, 
         </button>
       </div>
       <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-      {footer && <div className="shrink-0 px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2">{footer}</div>}
+      {footer && <div className="shrink-0 px-5 py-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
     </div>
   </div>
 );

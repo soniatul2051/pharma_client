@@ -467,7 +467,7 @@ export const BillImportModal: React.FC<{ onClose: () => void; onImported: () => 
                 </tbody>
               </table>
             </div>
-            <div className="flex justify-end items-center gap-4 text-xs text-slate-500">
+            <div className="flex flex-wrap justify-end items-center gap-4 text-xs text-slate-500">
               {invoiceDiscount != null && invoiceDiscount > 0 && (
                 <span>Invoice discount: <span className="font-semibold text-slate-700">-{currency(invoiceDiscount)}</span></span>
               )}

@@ -219,7 +219,7 @@ export const HRAndPayroll: React.FC = () => {
           </div>
           {showShiftForm && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <FormField label="Employee" required>
                   <Select value={shiftForm.employeeId} onChange={(e) => setShiftForm((f) => ({ ...f, employeeId: e.target.value }))}>
                     <option value="">Select…</option>
@@ -233,7 +233,7 @@ export const HRAndPayroll: React.FC = () => {
                   </Select>
                 </FormField>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <FormField label="Date" required><Input type="date" value={shiftForm.date} onChange={(e) => setShiftForm((f) => ({ ...f, date: e.target.value }))} /></FormField>
                 <FormField label="Start Time" required><Input type="time" value={shiftForm.startTime} onChange={(e) => setShiftForm((f) => ({ ...f, startTime: e.target.value }))} /></FormField>
                 <FormField label="End Time" required><Input type="time" value={shiftForm.endTime} onChange={(e) => setShiftForm((f) => ({ ...f, endTime: e.target.value }))} /></FormField>
@@ -277,7 +277,7 @@ export const HRAndPayroll: React.FC = () => {
           </div>
           {showLeaveForm && (
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <FormField label="From" required><Input type="date" value={leaveForm.fromDate} onChange={(e) => setLeaveForm((f) => ({ ...f, fromDate: e.target.value }))} /></FormField>
                 <FormField label="To" required><Input type="date" value={leaveForm.toDate} onChange={(e) => setLeaveForm((f) => ({ ...f, toDate: e.target.value }))} /></FormField>
                 <FormField label="Days" required><Input type="number" min={1} value={leaveForm.days} onChange={(e) => setLeaveForm((f) => ({ ...f, days: Number(e.target.value) }))} /></FormField>

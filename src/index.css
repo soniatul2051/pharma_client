@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Dark mode is the .dark class on <html> (toggled by the theme store), NOT the
+   OS setting. Bind Tailwind's dark: variant to that class so every dark:*
+   utility follows the app theme instead of prefers-color-scheme. Without this,
+   a dark:* class fires whenever the OS is in dark mode even while the app is in
+   light mode, painting dark-on-dark — e.g. invisible table-row hover and the
+   dark plan/checkout cards with unreadable text. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Figtree", system-ui, -apple-system, sans-serif;
   --font-mono: "Space Mono", monospace;

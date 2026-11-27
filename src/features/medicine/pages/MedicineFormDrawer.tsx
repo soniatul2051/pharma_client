@@ -123,7 +123,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           <Input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Paracetamol 500mg" />
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Generic / Salt Name">
             <Input value={form.genericName} onChange={(e) => set('genericName', e.target.value)} placeholder="Paracetamol" />
           </FormField>
@@ -132,7 +132,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Category">
             <Input value={form.category} onChange={(e) => set('category', e.target.value)} placeholder="Analgesic" />
           </FormField>
@@ -147,7 +147,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="HSN Code">
             <Input value={form.hsnCode} onChange={(e) => set('hsnCode', e.target.value)} placeholder="3004" />
           </FormField>
@@ -172,7 +172,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           </Select>
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Low Stock Threshold" hint="Alert when total stock falls at/below this">
             <Input
               type="number"
@@ -191,7 +191,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Default Rack Location">
             <Input value={form.rackLocation} onChange={(e) => set('rackLocation', e.target.value)} placeholder="A1-04" />
           </FormField>
@@ -200,7 +200,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           </FormField>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Wholesale Price" hint="Per-unit price for wholesale invoices at/above the qty below">
             <Input
               type="number"
@@ -233,7 +233,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
         </label>
 
         {form.isColdChain && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Min Temp (°C)">
               <Input
                 type="number"

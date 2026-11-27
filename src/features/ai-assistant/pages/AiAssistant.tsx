@@ -682,7 +682,7 @@ export function AiAssistant() {
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <div className="text-xs font-semibold uppercase text-slate-500 mb-2">Next 4 Forecasted Periods</div>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {forecastData.forecast.map((val, idx) => (
                     <div key={idx} className="rounded-lg bg-slate-50 p-3 text-center">
                       <div className="text-xs text-slate-400">+{idx + 1} {granularity === 'weekly' ? 'Wk' : 'Mo'}</div>

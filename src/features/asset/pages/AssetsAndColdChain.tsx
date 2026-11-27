@@ -114,7 +114,7 @@ export const AssetsAndColdChain: React.FC = () => {
         actions={tab === 'assets' ? <Button icon={Plus} onClick={() => setFormAsset(null)}>Register Asset</Button> : undefined}
       />
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
         {(
           [
             ['assets', 'Assets', Package],

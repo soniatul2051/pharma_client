@@ -142,7 +142,7 @@ export const BarcodeLabelModal: React.FC<Props> = ({ medicine, businessName, onC
         {barcode && !dirty && (
           <>
             <FormField label="Label Type">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {CODE_TYPE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
@@ -167,7 +167,7 @@ export const BarcodeLabelModal: React.FC<Props> = ({ medicine, businessName, onC
             </div>
 
             <FormField label="Paper Size" hint={PAPER_SIZE_OPTIONS.find((opt) => opt.value === paperSize)?.hint}>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {PAPER_SIZE_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}

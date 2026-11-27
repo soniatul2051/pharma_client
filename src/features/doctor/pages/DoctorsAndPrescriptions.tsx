@@ -178,7 +178,7 @@ export const DoctorsAndPrescriptions: React.FC = () => {
         }
       />
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
         {([
           ['prescriptions', 'Prescriptions', FileText],
           ['doctors', 'Doctors', Stethoscope],

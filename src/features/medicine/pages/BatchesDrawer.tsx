@@ -157,7 +157,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
           <EmptyState title="No branch selected" message="Select an active branch to view and manage batches." />
         ) : (
           <div className="space-y-4">
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 flex-wrap">
               <Button size="sm" variant="secondary" icon={Truck} onClick={() => setShowSuppliers((v) => !v)}>
                 {showSuppliers ? 'Hide Suppliers' : 'Suppliers'}
               </Button>
@@ -201,7 +201,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                     ))}
                   </Select>
                 </FormField>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormField label="Batch No" required>
                     <Input
                       required
@@ -218,7 +218,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                     />
                   </FormField>
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <FormField label="Quantity" required>
                     <Input
                       type="number"

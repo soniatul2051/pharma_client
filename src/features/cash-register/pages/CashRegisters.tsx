@@ -327,7 +327,7 @@ export const CashRegisters: React.FC = () => {
               <span>Expected Cash: <strong>{currency(closeTarget.expectedCash)}</strong></span>
               <span>Counted Total: <strong className="text-indigo-600">{currency(countedTotal)}</strong></span>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {DENOMINATIONS.map((d) => (
                 <FormField key={d} label={`₹${d} ×`}>
                   <Input

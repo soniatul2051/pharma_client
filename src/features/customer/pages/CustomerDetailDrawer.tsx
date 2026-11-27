@@ -103,7 +103,7 @@ export const CustomerDetailDrawer: React.FC<Props> = ({ customer, onClose, onEdi
               <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {c.phone}</span>
               {c.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" /> {c.email}</span>}
             </div>
-            <div className="grid grid-cols-4 gap-2 mt-3 max-w-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 max-w-sm">
               {[
                 ['Orders', c.totalOrders],
                 ['Spent', currency(c.totalSpent)],
@@ -239,7 +239,7 @@ function SalesTab({ customer, business }: { customer: Customer; business: Return
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="bg-slate-50 border-b border-slate-200">
@@ -316,7 +316,7 @@ function PaymentsTab({ customer }: { customer: Customer }) {
       {recording && (
         <div className="bg-white rounded-2xl border border-indigo-200 p-4 space-y-3">
           <p className="text-xs text-slate-500">Outstanding due: <span className="font-bold text-rose-600">{currency(customer.outstandingDue)}</span> — settles oldest unpaid invoices first.</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Amount</label>
               <Input type="number" min={0} max={customer.outstandingDue} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
@@ -346,7 +346,7 @@ function PaymentsTab({ customer }: { customer: Customer }) {
       ) : !payments || payments.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200"><EmptyState icon={Wallet} title="No payments yet" message="Payments recorded against this customer will show up here." /></div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
@@ -381,7 +381,7 @@ function LedgerTab({ customer }: { customer: Customer }) {
   });
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="bg-slate-50 border-b border-slate-200">
@@ -443,7 +443,7 @@ function RewardsTab({ customer }: { customer: Customer }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-white rounded-2xl border border-slate-200 p-3 text-center">
           <p className="text-xl font-extrabold text-slate-800">{referrals?.length ?? 0}</p>
           <p className="text-[10px] text-slate-400 mt-0.5">Total Referrals</p>
@@ -463,7 +463,7 @@ function RewardsTab({ customer }: { customer: Customer }) {
       ) : !referrals || referrals.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200"><EmptyState icon={Gift} title="No referrals yet" message="Customers referred using this code will show up here." /></div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">

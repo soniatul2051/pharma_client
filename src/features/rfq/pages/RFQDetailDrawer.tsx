@@ -140,7 +140,7 @@ export const RFQDetailDrawer: React.FC<{ rfqId: string; onClose: () => void; onC
                             const sid = refId(s);
                             const resp = rfq.responses.find((r) => refId(r.supplierId) === sid);
                             const quote = resp?.items.find((i) => refId(i.medicineId) === medId);
-                            if (!quote) return <td key={sid} className="px-3 py-2.5 text-slate-300">—</td>;
+                            if (!quote) return <td key={sid} className="px-3 py-2.5 text-slate-400">—</td>;
                             const isBest = lowest !== undefined && quote.rate === lowest;
                             return (
                               <td key={sid} className="px-3 py-2.5">
@@ -166,8 +166,8 @@ export const RFQDetailDrawer: React.FC<{ rfqId: string; onClose: () => void; onC
                 const resp = rfq.responses.find((r) => refId(r.supplierId) === sid);
                 const quotedAll = !!resp && rfq.items.every((i) => resp.items.some((q) => refId(q.medicineId) === refId(i.medicineId)));
                 return (
-                  <div key={sid} className="flex items-center justify-between bg-slate-50 rounded-xl p-3">
-                    <div>
+                  <div key={sid} className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl p-3">
+                    <div className="min-w-0">
                       <div className="text-sm font-semibold text-slate-800">{refLabel(s)}</div>
                       {resp && <div className="text-[11px] text-slate-400">Responded {new Date(resp.respondedAt).toLocaleDateString('en-IN')}{resp.notes ? ` — ${resp.notes}` : ''}</div>}
                     </div>
@@ -272,7 +272,7 @@ const RecordResponseModal: React.FC<{
     >
       <div className="space-y-3.5">
         {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
-        <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+        <div className="bg-slate-50 rounded-xl border border-slate-200 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-100 border-b border-slate-200">

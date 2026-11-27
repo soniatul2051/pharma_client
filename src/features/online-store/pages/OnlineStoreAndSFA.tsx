@@ -94,7 +94,7 @@ export const OnlineStoreAndSFA: React.FC = () => {
             {staffUsers?.map((u) => <option key={u._id} value={u._id}>{u.name}</option>)}
           </select>
         ) : (
-          <span className="text-[11px] text-slate-300">— pickup —</span>
+          <span className="text-[11px] text-slate-400">— pickup —</span>
         ),
     },
     {
@@ -120,7 +120,7 @@ export const OnlineStoreAndSFA: React.FC = () => {
         actions={tab === 'orders' ? <Button icon={Plus} onClick={() => setShowOrderForm(true)}>New Order</Button> : undefined}
       />
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
         {([['orders', 'Orders', ShoppingBag], ['sfa', 'Field Visits', MapPin], ['sfa-pro', 'SFA Management', Briefcase]] as const).map(([key, label, Icon]) => (
           <button
             key={key}

@@ -138,7 +138,7 @@ export const StockTransferFormDrawer: React.FC<{ onClose: () => void; onSaved: (
         )}
 
         {lines.length > 0 && (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">

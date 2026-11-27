@@ -169,7 +169,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Identity</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Full Name" required>
               <Input required value={form.name} onChange={(e) => setField('name', e.target.value)} placeholder="Ramesh Kumar" />
             </FormField>
@@ -192,7 +192,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
 
         <div>
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Contact</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Email">
               <Input type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} placeholder="ramesh@example.com" />
             </FormField>
@@ -210,7 +210,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
 
         <div>
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Marketing</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Customer Type">
               {showNewType ? (
                 <div className="flex gap-1.5">
@@ -261,7 +261,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
 
         <div>
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Documents</h3>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <FormField label="GSTIN">
               <Input value={form.documents?.gstNumber} onChange={(e) => setDocument('gstNumber', e.target.value.toUpperCase())} className="uppercase" />
             </FormField>
@@ -299,7 +299,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
 
         <div>
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Personal Dates</h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Date of Birth">
               <Input type="date" value={form.dob} onChange={(e) => setField('dob', e.target.value)} />
             </FormField>
@@ -314,7 +314,7 @@ export const CustomerFormDrawer: React.FC<Props> = ({ customer, onClose, onSaved
           <FormField label="Address Line">
             <Input value={form.address?.addressLine} onChange={(e) => setAddress('addressLine', e.target.value)} placeholder="12 MG Road" />
           </FormField>
-          <div className="grid grid-cols-3 gap-3 mt-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
             <FormField label="City">
               <Input value={form.address?.city} onChange={(e) => setAddress('city', e.target.value)} />
             </FormField>

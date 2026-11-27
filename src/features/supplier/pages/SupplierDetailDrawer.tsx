@@ -133,7 +133,7 @@ export const SupplierDetailDrawer: React.FC<{ supplierId: string; onClose: () =>
           </div>
 
           {/* Tabs */}
-          <div className="flex items-center gap-1.5 border-b border-slate-200">
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200">
             {([
               ['overview', 'Overview', User],
               ['medicines', 'Medicines', Pill],

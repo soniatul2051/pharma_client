@@ -83,7 +83,7 @@ export const InvoiceTemplates: React.FC = () => {
     <div className="space-y-5">
       <PageHeader title="Invoice Templates" subtitle="Choose the default print format for sale invoices" />
 
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {(['all', 'gst', 'wholesale', 'pos'] as const).map((f) => (
           <button
             key={f} onClick={() => setFilter(f)}

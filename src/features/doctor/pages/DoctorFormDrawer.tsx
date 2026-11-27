@@ -57,7 +57,7 @@ export const DoctorFormDrawer: React.FC<{ doctor?: Doctor | null; onClose: () =>
         <FormField label="Doctor Name" required>
           <Input required value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Dr. Anjali Rao" />
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Registration No"><Input value={form.registrationNo} onChange={(e) => set('registrationNo', e.target.value)} /></FormField>
           <FormField label="Specialty"><Input value={form.specialty} onChange={(e) => set('specialty', e.target.value)} placeholder="General Physician" /></FormField>
         </div>

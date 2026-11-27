@@ -57,7 +57,7 @@ export function PlansPage() {
   }
 
   return (
-    <div className="relative mx-auto px-4 py-6 select-none min-h-screen">
+    <div className="relative mx-auto px-4 py-6 select-none min-h-screen overflow-x-clip">
       <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[300px] w-full max-w-[600px] -translate-x-1/2 bg-teal-500/10 blur-[120px] rounded-full dark:bg-teal-500/5" />
       <div className="pointer-events-none absolute -top-40 right-10 -z-10 h-[250px] w-[250px] bg-emerald-500/10 blur-[100px] rounded-full dark:bg-emerald-500/5" />
 
@@ -133,7 +133,7 @@ export function PlansPage() {
           <div className="flex justify-center">
             <button
               onClick={() => setShowComparison((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-bold text-slate-700 shadow-sm transition-all hover:bg-slate-50 hover:shadow active:scale-95 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-850"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-bold text-slate-700 shadow-sm transition-all hover:bg-slate-50 hover:shadow active:scale-95 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {showComparison ? 'Hide Full Comparison' : 'Compare Plans & Features'}
               <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${showComparison ? 'rotate-180' : ''}`} />
@@ -153,7 +153,7 @@ export function PlansPage() {
                 <div className="mt-8 overflow-x-auto rounded-3xl border border-slate-200 bg-white/50 dark:border-slate-800 dark:bg-slate-900/50 backdrop-blur-md shadow-lg">
                   <table className="w-full table-fixed border-collapse text-sm">
                     <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-850/70">
+                      <tr className="border-b border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/70">
                         <th className="w-56 px-6 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Feature
                         </th>
@@ -169,16 +169,16 @@ export function PlansPage() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       <tr className="transition hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                        <td className="px-6 py-4 font-semibold text-slate-700 dark:text-slate-350">Support Level</td>
+                        <td className="px-6 py-4 font-semibold text-slate-700 dark:text-slate-300">Support Level</td>
                         {plans.map((plan) => (
-                          <td key={plan._id} className="px-6 py-4 text-center capitalize text-slate-650 dark:text-slate-300 font-medium">
+                          <td key={plan._id} className="px-6 py-4 text-center capitalize text-slate-600 dark:text-slate-300 font-medium">
                             {plan.features?.supportLevel ?? '—'}
                           </td>
                         ))}
                       </tr>
 
                       {allLimitKeys.length > 0 && (
-                        <tr className="bg-slate-50/40 dark:bg-slate-850/30">
+                        <tr className="bg-slate-50/40 dark:bg-slate-800/30">
                           <td colSpan={plans.length + 1} className="px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-teal-500 dark:text-teal-400/90">
                             Usage Limits
                           </td>
@@ -193,7 +193,7 @@ export function PlansPage() {
                             return (
                               <td key={plan._id} className="px-6 py-4 text-center font-bold">
                                 {val === undefined ? (
-                                  <span className="text-slate-300 dark:text-slate-700">—</span>
+                                  <span className="text-slate-400 dark:text-slate-600">—</span>
                                 ) : val === -1 ? (
                                   <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-xs font-extrabold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
                                     Unlimited
@@ -208,7 +208,7 @@ export function PlansPage() {
                       ))}
 
                       {allModuleKeys.length > 0 && (
-                        <tr className="bg-slate-50/40 dark:bg-slate-850/30">
+                        <tr className="bg-slate-50/40 dark:bg-slate-800/30">
                           <td colSpan={plans.length + 1} className="px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-teal-500 dark:text-teal-400/90">
                             Features &amp; Modules
                           </td>

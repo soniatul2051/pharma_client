@@ -33,7 +33,7 @@ const PolicyRow: React.FC<{ connectionId: string; entityType: CdmEntityType; pol
   };
 
   return (
-    <div className="grid grid-cols-[1fr_1.4fr_1.4fr_auto] gap-2 items-center py-2 border-b border-slate-100 last:border-0">
+    <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_1.4fr_auto] gap-2 items-center py-2 border-b border-slate-100 last:border-0">
       <span className="text-xs font-semibold text-slate-700">{ENTITY_LABELS[entityType]}</span>
       <Select value={direction} onChange={(e) => setDirection(e.target.value as SyncDirection)} className="text-xs py-1.5!">
         {Object.values(SyncDirection).map((d) => <option key={d} value={d}>{DIRECTION_LABELS[d]}</option>)}

@@ -88,12 +88,12 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
     >
       {error && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Full Name" required><Input required value={name} onChange={(e) => setName(e.target.value)} /></FormField>
           <FormField label="Email" required><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></FormField>
         </div>
         {!user && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Phone"><Input value={phone} onChange={(e) => setPhone(e.target.value)} /></FormField>
             <FormField label="Password" required><PasswordInput required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></FormField>
           </div>
@@ -118,7 +118,7 @@ export const UserFormDrawer: React.FC<{ user?: User | null; onClose: () => void;
         </FormField>
         <div>
           <p className="mb-2 text-xs font-semibold text-slate-700">Salary Structure</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Basic"><Input type="number" min={0} value={basic} onChange={(e) => setBasic(e.target.value)} /></FormField>
             <FormField label="HRA"><Input type="number" min={0} value={hra} onChange={(e) => setHra(e.target.value)} /></FormField>
             <FormField label="Allowances"><Input type="number" min={0} value={allowances} onChange={(e) => setAllowances(e.target.value)} /></FormField>
