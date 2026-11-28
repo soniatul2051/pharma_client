@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Boxes, Truck, IndianRupee, Package, AlertTriangle, CalendarClock } from 'lucide-react';
+import { Boxes, Truck, IndianRupee, Package, AlertTriangle, CalendarClock, Sparkles } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
+import { Button } from '@/shared/ui/Button';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
 import { KpiCard } from '@/shared/ui/KpiCard';
 import { FormField, Select } from '@/shared/ui/Field';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import * as branchApi from '@/features/branch/api/branch.api';
 import * as reportApi from '@/features/reports/api/report.api';
 import * as inventoryApi from '../api/inventory.api';
@@ -22,6 +24,7 @@ const formatDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('en
 
 export const Inventory: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const aiBillImportEnabled = useIsFeatureEnabled('ai_bill_import');
   const [tab, setTab] = useState<Tab>('overview');
 
   const [search, setSearch] = useState('');
@@ -110,7 +113,17 @@ export const Inventory: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Inventory" subtitle="Live medicine stock and supplier-wise stock breakdown" />
+      <PageHeader
+        title="Inventory"
+        subtitle="Live medicine stock and supplier-wise stock breakdown"
+        actions={
+          aiBillImportEnabled ? (
+            <Link to="/ai-bill-import">
+              <Button icon={Sparkles}>Import Supplier Bill</Button>
+            </Link>
+          ) : undefined
+        }
+      />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200">
         {([

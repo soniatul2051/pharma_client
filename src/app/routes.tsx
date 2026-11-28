@@ -62,6 +62,8 @@ const FeatureManagement = named(() => import('@/features/settings'), 'FeatureMan
 const Plans = named(() => import('@/features/plans'), 'Plans');
 const PlanCheckout = named(() => import('@/features/plans'), 'Checkout');
 const AiAssistant = named(() => import('@/features/ai-assistant'), 'AiAssistant');
+const AiBillImportPage = named(() => import('@/features/ai-bill-import'), 'AiBillImportPage');
+const AiBillImportHistoryPage = named(() => import('@/features/ai-bill-import'), 'AiBillImportHistoryPage');
 const OnboardingWizard = named(() => import('@/features/onboarding'), 'OnboardingWizard');
 
 export interface AppRouteDefinition {
@@ -119,6 +121,8 @@ const PREFETCH: Record<string, () => Promise<unknown>> = {
   '/stock-audits': () => import('@/features/stock-audit'),
   '/recalls': () => import('@/features/recall'),
   '/ai-assistant': () => import('@/features/ai-assistant'),
+  '/ai-bill-import': () => import('@/features/ai-bill-import'),
+  '/ai-bill-import/history': () => import('@/features/ai-bill-import'),
   '/onboarding': () => import('@/features/onboarding'),
 };
 
@@ -182,5 +186,7 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   withPrefetch('/plans', <Plans />, 'subscription_management'),
   withPrefetch('/plans/:id/checkout', <PlanCheckout />, 'subscription_management'),
   withPrefetch('/ai-assistant', <AiAssistant />, 'ai_business_assistant'),
+  withPrefetch('/ai-bill-import', <AiBillImportPage />, 'ai_bill_import'),
+  withPrefetch('/ai-bill-import/history', <AiBillImportHistoryPage />, 'ai_bill_import'),
   withPrefetch('/onboarding', <OnboardingWizard />, 'business_settings'),
 ];

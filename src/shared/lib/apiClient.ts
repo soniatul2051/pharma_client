@@ -1,6 +1,7 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios';
 
-const LOCAL_API_URL = 'https://pharma-backend-xx3f.onrender.com/api/v1';
+const LOCAL_API_URL =
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8030/api/v1';
 const PROD_API_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://pharma-backend-xx3f.onrender.com/api/v1';
 

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, ClipboardList, RotateCcw, ScanLine, Sparkles, Check, FileText } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
@@ -11,7 +12,7 @@ import { openBlobInNewTab } from '@/shared/ui/ExportMenu';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { refLabel } from '@/shared/lib/refs';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { Role, PurchaseOrderStatus, type PurchaseOrder } from '@/shared/types';
 import * as purchaseOrderApi from '../api/purchaseOrder.api';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderFormDrawer';
@@ -26,6 +27,7 @@ const APPROVE_ROLES: string[] = [Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN];
 
 export const PurchaseOrders: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const aiBillImportEnabled = useIsFeatureEnabled('ai_bill_import');
   const currentUser = useSessionStore((s) => s.currentUser);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>('all');
@@ -133,6 +135,11 @@ export const PurchaseOrders: React.FC = () => {
               <Button variant="secondary" icon={Sparkles} onClick={handleGenerateDrafts} loading={generating}>
                 Generate Reorder Drafts
               </Button>
+            )}
+            {aiBillImportEnabled && (
+              <Link to="/ai-bill-import">
+                <Button variant="secondary" icon={Sparkles}>Import Purchase Invoice</Button>
+              </Link>
             )}
             <Button variant="secondary" icon={ScanLine} onClick={() => setShowBillImport(true)}>Import from Bill</Button>
             <Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>

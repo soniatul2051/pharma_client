@@ -59,6 +59,7 @@ export type FeatureKey =
   | 'ai_expiry_risk'
   | 'ai_demand_forecast'
   | 'ai_nl_reports'
+  | 'ai_bill_import'
   | 'integration_hub'
   | 'notifications'
   | 'compliance_management'
@@ -171,6 +172,7 @@ export const FEATURE_REGISTRY: FeatureDefinition[] = [
   { key: 'ai_expiry_risk', name: 'Expiry Risk Prediction', description: 'Predict unsold near-expiry stock and recommend clearance or returns.', category: 'AI Features', icon: 'AlertTriangle', defaultEnabled: true, mandatory: false, parentFeature: 'ai_business_assistant', dependencies: ['ai_business_assistant', 'inventory_management'], requiredPlan: 'free', requiredPermissions: [], routes: [], navKeys: [] },
   { key: 'ai_demand_forecast', name: 'Demand Forecasting', description: 'Statistical weekly/monthly demand projections per medicine.', category: 'AI Features', icon: 'TrendingUp', defaultEnabled: true, mandatory: false, parentFeature: 'ai_business_assistant', dependencies: ['ai_business_assistant', 'inventory_management'], requiredPlan: 'free', requiredPermissions: [], routes: [], navKeys: [] },
   { key: 'ai_nl_reports', name: 'Natural Language Reports', description: 'Ask plain-English questions about sales, stock, and dues.', category: 'AI Features', icon: 'MessageSquare', defaultEnabled: true, mandatory: false, parentFeature: 'ai_business_assistant', dependencies: ['ai_business_assistant'], requiredPlan: 'free', requiredPermissions: [], routes: [], navKeys: [] },
+  { key: 'ai_bill_import', name: 'AI Bill Import', description: 'Automatically extract medicine details from supplier invoice images and PDFs and import verified information into inventory.', category: 'AI Features', icon: 'ScanLine', defaultEnabled: true, mandatory: false, dependencies: ['medicine_management', 'inventory_management'], requiredPlan: 'free', requiredPermissions: ['purchase_order_management'], routes: ['/ai-bill-import', '/ai-bill-import/history'], navKeys: ['aiBillImport'] },
 
   // Additional Modules
   { key: 'integration_hub', name: 'Integration Hub', description: 'Sync data with Marg ERP 9+, Tally, Busy, Vyapar, and external ERPs.', category: 'Additional Modules', icon: 'Network', defaultEnabled: true, mandatory: false, dependencies: [], requiredPlan: 'free', requiredPermissions: [], routes: ['/integrations'], navKeys: ['integrations'], legacyOptionalModule: OptionalModule.INTEGRATION_HUB },

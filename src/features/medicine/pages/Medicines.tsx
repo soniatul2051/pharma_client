@@ -1,7 +1,7 @@
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, Download, ScrollText, BellRing, Layers, FilterX, BookOpen } from 'lucide-react';
+import { Plus, Pill, Snowflake, AlertTriangle, Pencil, Trash2, Barcode as BarcodeIcon, Upload, Download, ScrollText, BellRing, Layers, FilterX, BookOpen, Sparkles } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { RowActionsMenu } from '@/shared/ui/RowActionsMenu';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
-import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { useSessionStore, useIsFeatureEnabled } from '@/features/auth/store/sessionStore';
 import { usePermission } from '@/shared/lib/usePermission';
 import { SCHEDULE_LABELS, type Medicine, type ScheduleType } from '@/shared/types';
 import * as medicineApi from '../api/medicine.api';
@@ -39,6 +39,8 @@ const scheduleTone = (s: ScheduleType): 'slate' | 'amber' | 'rose' | 'purple' =>
 };
 
 export const Medicines: React.FC = () => {
+  const navigate = useNavigate();
+  const aiBillImportEnabled = useIsFeatureEnabled('ai_bill_import');
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const business = useSessionStore((s) => s.business);
   const { hasPermission } = usePermission();
@@ -133,6 +135,7 @@ export const Medicines: React.FC = () => {
       header: 'Schedule',
       render: (m) => <Badge tone={scheduleTone(m.scheduleType)}>{SCHEDULE_LABELS[m.scheduleType]}</Badge>,
     },
+    { key: 'hsnCode', header: 'HSN', render: (m) => m.hsnCode || '—' },
     { key: 'gst', header: 'GST%', render: (m) => `${m.gstPercent}%` },
     { key: 'unit', header: 'Unit', render: (m) => m.unit },
     {
@@ -184,6 +187,9 @@ export const Medicines: React.FC = () => {
                   items={[
                     { label: 'Medicine master', hint: 'Add or update medicines', icon: Pill, onClick: () => setIoModal('import-medicines') },
                     { label: 'Stock batches', hint: 'Opening stock for this branch', icon: Layers, onClick: () => setIoModal('import-batches') },
+                    ...(aiBillImportEnabled
+                      ? [{ label: 'AI Bill Import', hint: 'Extract medicines from bill image/PDF', icon: Sparkles, onClick: () => navigate('/ai-bill-import') }]
+                      : []),
                   ]}
                 />
                 <Button variant="secondary" icon={BookOpen} onClick={() => setGlobalCatalogOpen(true)}>

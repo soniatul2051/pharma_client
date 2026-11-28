@@ -80,6 +80,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
 
   { name: 'Suppliers', key: 'suppliers', path: '/suppliers', icon: Truck, roles: INVENTORY_ROLES, group: 'Purchasing', featureKey: 'supplier_management', resource: 'supplier_management' },
   { name: 'Purchase Orders', key: 'purchaseOrders', path: '/purchase-orders', icon: ClipboardList, roles: INVENTORY_ROLES, group: 'Purchasing', featureKey: 'purchase_orders', resource: 'purchase_order_management' },
+  { name: 'AI Bill Import', key: 'aiBillImport', path: '/ai-bill-import', icon: Sparkles, roles: INVENTORY_ROLES, group: 'Purchasing', featureKey: 'ai_bill_import', resource: 'purchase_order_management' },
   { name: 'Expiry Returns', key: 'expiryReturns', path: '/expiry-returns', icon: RotateCcw, roles: INVENTORY_ROLES, group: 'Purchasing', featureKey: 'expiry_returns', resource: 'purchase_order_management' },
   { name: 'RFQ / Quote Comparison', key: 'rfq', path: '/rfq', icon: FileQuestion, roles: INVENTORY_ROLES, group: 'Purchasing', featureKey: 'rfq_management', resource: 'purchase_order_management' },
 
