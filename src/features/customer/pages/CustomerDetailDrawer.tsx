@@ -201,13 +201,13 @@ function OverviewTab({ customer: c }: { customer: Customer }) {
         <InfoRow label="Aadhaar" value={c.documents?.aadhaarNumber} />
       </div>
 
-      {c.tags.length > 0 && (
+      {(c.tags?.length ?? 0) > 0 && (
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:col-span-2">
           <h3 className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
             <Tag className="h-3 w-3" /> Tags
           </h3>
           <div className="flex flex-wrap gap-1.5">
-            {c.tags.map((t) => <Badge key={t} tone="indigo">{t}</Badge>)}
+            {(c.tags ?? []).map((t) => <Badge key={t} tone="indigo">{t}</Badge>)}
           </div>
         </div>
       )}
@@ -296,6 +296,10 @@ function PaymentsTab({ customer }: { customer: Customer }) {
       queryClient.invalidateQueries({ queryKey: ['customer-payments', customer._id] });
       queryClient.invalidateQueries({ queryKey: ['customer', customer._id] });
       queryClient.invalidateQueries({ queryKey: ['customer-sales', customer._id] });
+      queryClient.invalidateQueries({ queryKey: ['customer-ledger', customer._id] });
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['customers-pending-dues'] });
+      queryClient.invalidateQueries({ queryKey: ['customers-stats'] });
       setRecording(false);
       setAmount(0);
       setNote('');

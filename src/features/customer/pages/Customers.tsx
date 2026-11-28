@@ -54,7 +54,7 @@ export const Customers: React.FC = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading } = useQuery({
     // pageSize is part of the key — changing rows-per-page must refetch, not
     // re-slice a cached page of a different size.
     queryKey: ['customers', search, page, pageSize],
@@ -62,7 +62,7 @@ export const Customers: React.FC = () => {
     enabled: tab === 'all',
   });
 
-  const { data: dues, isLoading: duesLoading, refetch: refetchDues } = useQuery({
+  const { data: dues, isLoading: duesLoading } = useQuery({
     queryKey: ['customers-pending-dues'],
     queryFn: () => customerApi.getPendingDues('amount'),
     enabled: tab === 'dues',
@@ -74,8 +74,8 @@ export const Customers: React.FC = () => {
   });
 
   const invalidateAll = () => {
-    refetch();
-    refetchDues();
+    queryClient.invalidateQueries({ queryKey: ['customers'] });
+    queryClient.invalidateQueries({ queryKey: ['customers-pending-dues'] });
     queryClient.invalidateQueries({ queryKey: ['customers-stats'] });
   };
 
