@@ -100,3 +100,10 @@ export const getReturnDispatchNote = async (stockEntryId: string) => {
   const res = await apiClient.get(`/purchase-orders/returns/${stockEntryId}/dispatch-note`, { responseType: 'blob' });
   return res.data as Blob;
 };
+
+// FR-6.5 / GST: debit note PDF for a purchase return — the supplier-side tax
+// document (taxable value + GST reversed), distinct from the goods-movement challan.
+export const getDebitNote = async (stockEntryId: string) => {
+  const res = await apiClient.get(`/purchase-orders/returns/${stockEntryId}/debit-note`, { responseType: 'blob' });
+  return res.data as Blob;
+};
