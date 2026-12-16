@@ -19,18 +19,33 @@ import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
 import { QueuedExportModal } from '@/shared/components/QueuedExportModal';
 import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import { CUSTOMER_IMPORT_FIELDS } from './customerImportFields';
+import { useSessionStore } from '@/features/auth/store/sessionStore';
+import { buildUpiReminderLine } from '@/shared/lib/upi';
+import type { Business } from '@/shared/types';
 
 type Tab = 'all' | 'dues';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
-const whatsappReminderLink = (customer: Customer) => {
+// FR-8.6: adds a UPI pay link for the due when the business has a UPI ID.
+const whatsappReminderLink = (customer: Customer, business: Business | null) => {
   const phone = (customer.whatsappNumber || customer.phone).replace(/\D/g, '');
+  const shopName = business?.businessName;
+  const upiLine = buildUpiReminderLine({
+    upiId: business?.bankDetails?.upiId,
+    payeeName: shopName || 'Pharmacy',
+    amount: customer.outstandingDue,
+    note: shopName ? `Dues - ${shopName}` : 'Dues',
+  });
   const message = [
     `Hi ${customer.name},`,
-    `This is a friendly reminder that you have an outstanding due of ${currency(customer.outstandingDue)}.`,
-    `Please settle it at your earliest convenience. Thank you!`,
-  ].join(' ');
+    `This is a friendly reminder${shopName ? ` from ${shopName}` : ''} that you have an outstanding due of ₹${customer.outstandingDue.toLocaleString('en-IN', { maximumFractionDigits: 2 })}.`,
+    `Please settle it at your earliest convenience.`,
+    upiLine,
+    'Thank you!',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const base = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'https://api.whatsapp.com/send' : 'https://web.whatsapp.com/send';
   const params = new URLSearchParams({ text: message });
   if (phone) params.set('phone', phone);
@@ -38,6 +53,7 @@ const whatsappReminderLink = (customer: Customer) => {
 };
 
 export const Customers: React.FC = () => {
+  const business = useSessionStore((st) => st.business);
   const [tab, setTab] = useState<Tab>('all');
   // Seeded from ?q= so a global-search hit lands on the record rather than
   // an unfiltered list — this app has no detail routes, only list pages.
@@ -197,7 +213,7 @@ export const Customers: React.FC = () => {
       render: (c) => (
         <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
           <a
-            href={whatsappReminderLink(c)}
+            href={whatsappReminderLink(c, business)}
             target="_blank"
             rel="noreferrer"
             title="Send WhatsApp reminder"
