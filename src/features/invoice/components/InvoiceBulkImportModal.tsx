@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import * as XLSX from 'xlsx';
 import { Download, Upload, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { downloadXlsxTemplate, readSpreadsheetFile } from '@/shared/lib/spreadsheet';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { Select } from '@/shared/ui/Field';
@@ -67,10 +67,7 @@ export const InvoiceBulkImportModal: React.FC<Props> = ({ branchId, onClose, onI
     setResult(null);
     setParsing(true);
     try {
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const parsed = XLSX.utils.sheet_to_json<SheetRow>(sheet, { defval: '' });
+      const parsed = await readSpreadsheetFile(file);
       if (parsed.length === 0) {
         setError('No rows found in this file.');
         setParsing(false);
@@ -88,20 +85,21 @@ export const InvoiceBulkImportModal: React.FC<Props> = ({ branchId, onClose, onI
   };
 
   const downloadTemplate = () => {
-    const ws = XLSX.utils.json_to_sheet([
-      {
-        'Medicine Name': 'Paracetamol 500mg',
-        Quantity: 2,
-        'Discount %': 0,
-        'Customer Name': 'Ramesh Kumar',
-        'Customer Phone': '9900990099',
-        'Payment Mode': 'cash',
-        'Amount Paid': 40,
-      },
-    ]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Invoices');
-    XLSX.writeFile(wb, 'invoice-import-template.xlsx');
+    void downloadXlsxTemplate(
+      [
+        {
+          'Medicine Name': 'Paracetamol 500mg',
+          Quantity: 2,
+          'Discount %': 0,
+          'Customer Name': 'Ramesh Kumar',
+          'Customer Phone': '9900990099',
+          'Payment Mode': 'cash',
+          'Amount Paid': 40,
+        },
+      ],
+      'Invoices',
+      'invoice-import-template.xlsx',
+    );
   };
 
   const handleImport = async () => {

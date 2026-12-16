@@ -33,9 +33,10 @@ export interface PreviewLineInput {
 export function computeBillingPreview(params: {
   lines: PreviewLineInput[];
   isInterState?: boolean;
+  taxExclusive?: boolean;
   roundOff?: number;
 }) {
-  const { lines, isInterState = false, roundOff = 0 } = params;
+  const { lines, isInterState = false, taxExclusive = false, roundOff = 0 } = params;
 
   let subtotalRaw = 0;
   let cgstRaw = 0;
@@ -44,11 +45,29 @@ export function computeBillingPreview(params: {
   let preLoyaltyRaw = 0;
 
   for (const l of lines) {
-    const gross = l.rate * l.quantity;
-    const taxable = round2(gross * (1 - (l.discountPct || 0) / 100));
-    const cgst = isInterState ? 0 : round2((taxable * l.gstPercent) / 200);
-    const sgst = isInterState ? 0 : round2((taxable * l.gstPercent) / 200);
-    const igst = isInterState ? round2((taxable * l.gstPercent) / 100) : 0;
+    const gross = round2(l.rate * l.quantity);
+    let taxable: number;
+    let cgst = 0;
+    let sgst = 0;
+    let igst = 0;
+
+    if (taxExclusive) {
+      taxable = round2(gross * (1 - (l.discountPct || 0) / 100));
+      cgst = isInterState ? 0 : round2((taxable * l.gstPercent) / 200);
+      sgst = isInterState ? 0 : round2((taxable * l.gstPercent) / 200);
+      igst = isInterState ? round2((taxable * l.gstPercent) / 100) : 0;
+    } else {
+      const effectiveInclusive = Math.min(gross, round2(gross * (1 - (l.discountPct || 0) / 100)));
+      taxable = round2(effectiveInclusive / (1 + l.gstPercent / 100));
+      const totalGst = round2(effectiveInclusive - taxable);
+      if (isInterState) {
+        igst = totalGst;
+      } else {
+        cgst = round2(totalGst / 2);
+        sgst = round2(totalGst - cgst);
+      }
+    }
+
     const lineTotal = round2(taxable + cgst + sgst + igst);
 
     subtotalRaw += gross;
@@ -64,7 +83,9 @@ export function computeBillingPreview(params: {
   const igstTotal = round2(igstRaw);
   const gstTotal = round2(cgstTotal + sgstTotal + igstTotal);
   const preLoyaltyTotal = round2(preLoyaltyRaw);
-  const discountTotal = round2(subtotal + gstTotal - preLoyaltyTotal);
+  const discountTotal = taxExclusive
+    ? round2(subtotal + gstTotal - preLoyaltyTotal)
+    : round2(subtotal - preLoyaltyTotal);
   const grandTotal = round2(preLoyaltyTotal + roundOff);
 
   return {

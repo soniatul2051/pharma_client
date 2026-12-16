@@ -6,7 +6,8 @@ const PROD_API_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://pharma-backend-xx3f.onrender.com/api/v1';
 
 export const API_BASE_URL = import.meta.env.PROD ? PROD_API_URL : LOCAL_API_URL;
-const ACCESS_TOKEN_KEY = 'pharmacore_accessToken';
+const LEGACY_ACCESS_TOKEN_KEY = 'pharmacore_accessToken';
+let inMemoryAccessToken: string | null = null;
 
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retryCount?: number;
@@ -19,9 +20,18 @@ export const apiClient = axios.create({
   withCredentials: true,
 });
 
-export const getStoredAccessToken = () => localStorage.getItem(ACCESS_TOKEN_KEY);
-export const setStoredAccessToken = (token: string) => localStorage.setItem(ACCESS_TOKEN_KEY, token);
-export const clearStoredAccessToken = () => localStorage.removeItem(ACCESS_TOKEN_KEY);
+export const getStoredAccessToken = () => inMemoryAccessToken;
+export const setStoredAccessToken = (token: string) => {
+  inMemoryAccessToken = token;
+};
+export const clearStoredAccessToken = () => {
+  inMemoryAccessToken = null;
+  try {
+    localStorage.removeItem(LEGACY_ACCESS_TOKEN_KEY);
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+};
 
 apiClient.interceptors.request.use((config) => {
   const token = getStoredAccessToken();

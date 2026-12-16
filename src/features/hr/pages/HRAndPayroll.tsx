@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, CalendarDays, Wallet, IndianRupee, Plus, Check, X as XIcon } from 'lucide-react';
+import { Clock, CalendarDays, Wallet, IndianRupee, Plus, Check, X as XIcon, FileText } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
+import { openBlobInNewTab } from '@/shared/ui/ExportMenu';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { FormField, Input, Select, Textarea } from '@/shared/ui/Field';
 import { EmptyState } from '@/shared/ui/EmptyState';
@@ -132,6 +133,7 @@ export const HRAndPayroll: React.FC = () => {
   // ── Payroll ──
   const [payrollMonth, setPayrollMonth] = useState(currentMonth());
   const [runningPayroll, setRunningPayroll] = useState(false);
+  const [downloadingPayslip, setDownloadingPayslip] = useState<string | null>(null);
   const { data: payrollRuns, refetch: refetchPayroll } = useQuery({
     queryKey: ['hr-payroll', payrollMonth],
     queryFn: () => hrApi.listPayrollRuns({ month: payrollMonth }),
@@ -148,6 +150,18 @@ export const HRAndPayroll: React.FC = () => {
       toast.error(apiErrorMessage(err, 'Could not run payroll.'));
     } finally {
       setRunningPayroll(false);
+    }
+  };
+
+  const handleDownloadPayslip = async (runId: string) => {
+    setDownloadingPayslip(runId);
+    try {
+      const blob = await hrApi.downloadPayslip(runId);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate the payslip.'));
+    } finally {
+      setDownloadingPayslip(null);
     }
   };
 
@@ -339,14 +353,14 @@ export const HRAndPayroll: React.FC = () => {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200">
-                    {['Employee', 'Basic', 'HRA', 'Allowances', 'Deductions', 'Leave Deduction', 'Commission', 'Gross', 'Net Pay'].map((h) => (
+                    {['Employee', 'Basic', 'HRA', 'Allowances', 'Deductions', 'Leave Deduction', 'Commission', 'Gross', 'Net Pay', 'Payslip'].map((h) => (
                       <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {!payrollRuns || payrollRuns.length === 0 ? (
-                    <tr><td colSpan={9} className="px-4 py-10"><EmptyState icon={IndianRupee} title="No payroll run for this month" message="Run payroll to generate payslips for all staff." /></td></tr>
+                    <tr><td colSpan={10} className="px-4 py-10"><EmptyState icon={IndianRupee} title="No payroll run for this month" message="Run payroll to generate payslips for all staff." /></td></tr>
                   ) : (
                     payrollRuns.map((p) => (
                       <tr key={p._id} className="hover:bg-slate-50/60">
@@ -359,6 +373,17 @@ export const HRAndPayroll: React.FC = () => {
                         <td className="px-4 py-3 text-emerald-600">{p.commissionEarned > 0 ? `+${currency(p.commissionEarned)}` : currency(0)}</td>
                         <td className="px-4 py-3 text-slate-600">{currency(p.grossPay)}</td>
                         <td className="px-4 py-3 font-bold text-slate-800">{currency(p.netPay)}</td>
+                        <td className="px-4 py-3">
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            icon={FileText}
+                            loading={downloadingPayslip === p._id}
+                            onClick={() => handleDownloadPayslip(p._id)}
+                          >
+                            Payslip
+                          </Button>
+                        </td>
                       </tr>
                     ))
                   )}

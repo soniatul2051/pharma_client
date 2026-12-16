@@ -30,10 +30,21 @@ export interface GoodsReceivedInput {
   purchasePrice: number;
   sellingPrice: number;
   freeQuantity?: string;
+  supplierInvoiceNo?: string;
+  supplierInvoiceDate?: string;
+  gstPercent?: number;
+  isInterState?: boolean;
+  allowRateVarianceOverride?: boolean;
 }
 
-export const goodsReceivedNote = (payload: GoodsReceivedInput) =>
-  unwrap<StockEntry>(apiClient.post('/purchase-orders/goods-received', payload));
+export const goodsReceivedNote = (payload: GoodsReceivedInput, idempotencyKey?: string) =>
+  unwrap<StockEntry>(
+    apiClient.post('/purchase-orders/goods-received', payload, {
+      headers: {
+        'Idempotency-Key': idempotencyKey || crypto.randomUUID(),
+      },
+    }),
+  );
 
 export interface PurchaseReturnInput {
   batchId: string;
@@ -98,5 +109,12 @@ export const approvePurchaseOrder = (id: string) =>
 // FR-3.4: printable delivery challan PDF for a purchase return shipped back to a supplier.
 export const getReturnDispatchNote = async (stockEntryId: string) => {
   const res = await apiClient.get(`/purchase-orders/returns/${stockEntryId}/dispatch-note`, { responseType: 'blob' });
+  return res.data as Blob;
+};
+
+// FR-6.5 / GST: debit note PDF for a purchase return — the supplier-side tax
+// document (taxable value + GST reversed), distinct from the goods-movement challan.
+export const getDebitNote = async (stockEntryId: string) => {
+  const res = await apiClient.get(`/purchase-orders/returns/${stockEntryId}/debit-note`, { responseType: 'blob' });
   return res.data as Blob;
 };

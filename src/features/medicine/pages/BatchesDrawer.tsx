@@ -75,6 +75,7 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
   const [showAddForm, setShowAddForm] = useState(false);
   const [batchForm, setBatchForm] = useState<AddBatchForm>(emptyBatchForm(medicine._id, activeBranchId ?? ''));
   const [saving, setSaving] = useState(false);
+  const [allowRateVarianceOverride, setAllowRateVarianceOverride] = useState(false);
   const [error, setError] = useState('');
   const [adjustBatch, setAdjustBatch] = useState<Batch | null>(null);
   const [clearingExcursionFor, setClearingExcursionFor] = useState<Batch | null>(null);
@@ -111,7 +112,11 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
         // and logs a PURCHASE_RECEIPT stock-ledger entry (no purchaseOrderId
         // needed, this endpoint supports ad-hoc receipts). Its DTO is whitelist-only
         // and has no rackLocation field, so that field can't travel through this path.
-        await purchaseOrderApi.goodsReceivedNote({ ...rest, supplierId });
+        await purchaseOrderApi.goodsReceivedNote({
+          ...rest,
+          supplierId,
+          allowRateVarianceOverride: allowRateVarianceOverride || undefined,
+        });
         toast.success('Batch added and supplier payable updated');
       } else {
         // No supplier given — genuinely opening/found stock, not a purchase.
@@ -264,6 +269,17 @@ export const BatchesDrawer: React.FC<{ medicine: Medicine; onClose: () => void }
                       placeholder="—"
                     />
                   </FormField>
+                )}
+                {(error.toLowerCase().includes('variance') || allowRateVarianceOverride) && batchForm.supplierId && (
+                  <label className="flex items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={allowRateVarianceOverride}
+                      onChange={(e) => setAllowRateVarianceOverride(e.target.checked)}
+                      className="rounded border-amber-400"
+                    />
+                    Override purchase-rate variance alert (&gt;10% from last rate)
+                  </label>
                 )}
                 <div className="flex justify-end">
                   <Button type="submit" size="sm" loading={saving}>

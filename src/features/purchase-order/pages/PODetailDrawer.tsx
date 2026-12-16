@@ -52,6 +52,11 @@ export const PODetailDrawer: React.FC<{ po: PurchaseOrder; onClose: () => void }
       quantity: 0,
       purchasePrice: 0,
       sellingPrice: 0,
+      supplierInvoiceNo: '',
+      supplierInvoiceDate: '',
+      gstPercent: 0,
+      isInterState: false,
+      allowRateVarianceOverride: false,
     });
     setError('');
   };
@@ -140,6 +145,37 @@ export const PODetailDrawer: React.FC<{ po: PurchaseOrder; onClose: () => void }
                 <Input type="number" min={0} value={form.sellingPrice} onChange={(e) => setForm((f) => ({ ...f, sellingPrice: Number(e.target.value) }))} />
               </FormField>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FormField label="Supplier Invoice No">
+                <Input value={form.supplierInvoiceNo ?? ''} onChange={(e) => setForm((f) => ({ ...f, supplierInvoiceNo: e.target.value }))} placeholder="e.g. INV-001" />
+              </FormField>
+              <FormField label="Supplier Invoice Date">
+                <Input type="date" value={form.supplierInvoiceDate ?? ''} onChange={(e) => setForm((f) => ({ ...f, supplierInvoiceDate: e.target.value }))} />
+              </FormField>
+              <FormField label="GST %">
+                <Input type="number" min={0} max={28} value={form.gstPercent ?? 0} onChange={(e) => setForm((f) => ({ ...f, gstPercent: Number(e.target.value) }))} />
+              </FormField>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.isInterState)}
+                onChange={(e) => setForm((f) => ({ ...f, isInterState: e.target.checked }))}
+                className="rounded border-slate-300"
+              />
+              Inter-state purchase (IGST)
+            </label>
+            {(error.toLowerCase().includes('variance') || form.allowRateVarianceOverride) && (
+              <label className="flex items-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.allowRateVarianceOverride)}
+                  onChange={(e) => setForm((f) => ({ ...f, allowRateVarianceOverride: e.target.checked }))}
+                  className="rounded border-amber-400"
+                />
+                Override purchase-rate variance alert (&gt;10% from last rate)
+              </label>
+            )}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={() => setReceivingItem(null)} disabled={saving}>Cancel</Button>
               <Button size="sm" onClick={handleReceive} loading={saving}>Confirm Received</Button>

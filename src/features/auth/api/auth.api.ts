@@ -26,7 +26,20 @@ export const resetPassword = (email: string, otp: string, newPassword: string) =
 export const changePassword = (currentPassword: string, newPassword: string) =>
   unwrap<null>(apiClient.post('/auth/password/change', { currentPassword, newPassword }));
 
-export const logoutRequest = () => unwrap<null>(apiClient.post('/auth/logout'));
+export const logoutRequest = async () => {
+  try {
+    return await unwrap<null>(apiClient.post('/auth/logout'));
+  } finally {
+    if (typeof window !== 'undefined') {
+      if ('caches' in window) {
+        caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+      }
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_CACHES' });
+      }
+    }
+  }
+};
 
 export const getMe = () => unwrap<AuthenticatedUser>(apiClient.get('/auth/me'));
 

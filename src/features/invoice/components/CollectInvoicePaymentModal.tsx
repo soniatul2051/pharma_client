@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { FormField, Input, Select } from '@/shared/ui/Field';
@@ -6,6 +6,7 @@ import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import { PaymentMode, PAYMENT_MODE_LABELS, type Invoice } from '@/shared/types';
 import * as paymentApi from '@/features/customer/api/payment.api';
+import { generateIdempotencyKey } from '@/shared/lib/offlineQueue';
 import { refId } from '@/shared/lib/refs';
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -21,6 +22,7 @@ export const CollectInvoicePaymentModal: React.FC<Props> = ({ invoice, onClose, 
   const [mode, setMode] = useState<PaymentMode>(PaymentMode.CASH);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const customerId = invoice.customerId ? refId(invoice.customerId) : undefined;
 
@@ -36,7 +38,14 @@ export const CollectInvoicePaymentModal: React.FC<Props> = ({ invoice, onClose, 
     setError('');
     setSaving(true);
     try {
-      await paymentApi.recordPayment({ customerId, amount, mode, invoiceId: invoice._id, note: `Collected against invoice ${invoice.invNo ?? ''}` });
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      await paymentApi.recordPayment(
+        { customerId, amount, mode, invoiceId: invoice._id, note: `Collected against invoice ${invoice.invNo ?? ''}` },
+        idempotencyKeyRef.current,
+      );
+      idempotencyKeyRef.current = null;
       toast.success('Payment recorded');
       onCollected();
     } catch (err) {
@@ -67,7 +76,7 @@ export const CollectInvoicePaymentModal: React.FC<Props> = ({ invoice, onClose, 
           <span className="font-bold text-rose-600">{currency(invoice.dueAmount)}</span>
         </div>
         <FormField label="Amount">
-          <Input type="number" min={0.01} max={invoice.dueAmount} step={0.01} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+          <Input type="number" min={0.01} max={invoice.dueAmount} step={0.01} value={amount} onChange={(e) => { idempotencyKeyRef.current = null; setAmount(Number(e.target.value)); }} />
         </FormField>
         <FormField label="Payment Mode">
           <Select value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>

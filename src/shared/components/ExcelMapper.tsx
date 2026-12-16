@@ -18,7 +18,7 @@
  *   />
  */
 import React, { useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
+import { readSpreadsheetFile } from '@/shared/lib/spreadsheet';
 import {
   FileSpreadsheet, CloudUpload, X, Check, AlertTriangle,
   ChevronDown, ChevronUp, ArrowRight,
@@ -154,15 +154,8 @@ export const ExcelMapper: React.FC<Props> = ({
     setError('');
     setParsing(true);
     try {
-      const buf = await uploaded.arrayBuffer();
-      // Only the header and a few preview rows are read — the server parses the
-      // rest. Object mode (not `header: 1`) matches how the server reads the
-      // sheet, including how it renames duplicate headers to "Name", "Name_1";
-      // reading raw header strings here would offer columns that don't exist
-      // server-side and the mapping would silently miss.
-      const wb = XLSX.read(buf, { type: 'array', sheetRows: PREVIEW_ROWS + 1 });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const data = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      // Only the header and a few preview rows are read — the server parses the rest.
+      const data = await readSpreadsheetFile(uploaded, { maxRows: PREVIEW_ROWS });
 
       if (!data.length) {
         setError('No data rows found under the header in this file.');

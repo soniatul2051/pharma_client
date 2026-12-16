@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import * as XLSX from 'xlsx';
 import { Upload, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { readSpreadsheetFile } from '@/shared/lib/spreadsheet';
 import { Modal } from '@/shared/ui/Modal';
 import { Button } from '@/shared/ui/Button';
 import { Select } from '@/shared/ui/Field';
@@ -60,10 +60,7 @@ export const ImportFileModal: React.FC<Props> = ({ connectionId, onClose, onImpo
     setResult(null);
     setParsing(true);
     try {
-      const buf = await f.arrayBuffer();
-      const wb = XLSX.read(buf, { type: 'array' });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      const rows = await readSpreadsheetFile(f);
       if (rows.length === 0) { setError('No rows found in this file.'); setParsing(false); return; }
       const cols = Object.keys(rows[0]);
       setColumns(cols);

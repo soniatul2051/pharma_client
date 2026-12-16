@@ -115,7 +115,12 @@ export const ExtractionReviewWorkspace: React.FC<Props> = ({ record, localPrevie
       newMedicines: rows.filter((r) => !r.selectedMedicineId && !r.adoptGlobalMedicineId).length,
       existingBatches: rows.filter((r) => r.batchStatus === 'existing_batch').length,
       newBatches: rows.filter((r) => r.batchStatus === 'new_batch').length,
-      manualReview: rows.filter((r) => r.requiresReview || r.unitConversionRequired).length,
+      manualReview: rows.filter(
+        (r) =>
+          r.requiresReview ||
+          r.unitConversionRequired ||
+          (r.matchClassification === 'possible_match' && !r.matchConfirmed),
+      ).length,
       totalQty: Math.round(totalQty * 100) / 100,
       totalValue: Math.round(totalValue * 100) / 100,
       invoiceGrandTotal: Number(grandTotal) || 0,
@@ -504,6 +509,16 @@ export const ExtractionReviewWorkspace: React.FC<Props> = ({ record, localPrevie
                             → {row.selectedMedicineName}
                           </span>
                         )}
+                        {row.matchClassification === 'possible_match' && !row.matchConfirmed && (
+                          <button
+                            type="button"
+                            onClick={() => updateRow(row.rowId, { matchConfirmed: true })}
+                            title="The AI is not sure this is the same medicine. Confirm it, or use Match to pick another."
+                            className="text-[11px] font-semibold text-amber-700 hover:underline"
+                          >
+                            Confirm match
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -537,6 +552,7 @@ export const ExtractionReviewWorkspace: React.FC<Props> = ({ record, localPrevie
                                     selectedMedicineUnit: c.unit,
                                     createNewMedicine: false,
                                     matchClassification: 'exact_match',
+                                    matchConfirmed: true,
                                   });
                                   setSearchRowId(null);
                                 }}
@@ -560,6 +576,7 @@ export const ExtractionReviewWorkspace: React.FC<Props> = ({ record, localPrevie
                                     selectedMedicineUnit: m.unit,
                                     createNewMedicine: false,
                                     matchClassification: 'exact_match',
+                                    matchConfirmed: true,
                                   });
                                   setSearchRowId(null);
                                 }}
@@ -578,6 +595,7 @@ export const ExtractionReviewWorkspace: React.FC<Props> = ({ record, localPrevie
                                   selectedMedicineName: null,
                                   createNewMedicine: true,
                                   matchClassification: 'new_medicine',
+                                  matchConfirmed: true,
                                 });
                                 setSearchRowId(null);
                               }}

@@ -19,6 +19,7 @@ const emptyForm: CreateMedicineInput = {
   scheduleType: ScheduleType.OTC,
   isColdChain: false,
   lowStockThreshold: 10,
+  maxStockLevel: undefined,
   expiryAlertDays: 90,
   rackLocation: '',
   barcode: '',
@@ -59,6 +60,7 @@ export const MedicineFormDrawer: React.FC<Props> = ({
           coldChainMinTemp: medicine.coldChainMinTemp,
           coldChainMaxTemp: medicine.coldChainMaxTemp,
           lowStockThreshold: medicine.lowStockThreshold,
+          maxStockLevel: medicine.maxStockLevel,
           expiryAlertDays: medicine.expiryAlertDays,
           rackLocation: medicine.rackLocation ?? '',
           barcode: medicine.barcode ?? '',
@@ -181,6 +183,17 @@ export const MedicineFormDrawer: React.FC<Props> = ({
               onChange={(e) => set('lowStockThreshold', Number(e.target.value))}
             />
           </FormField>
+          <FormField label="Max Stock Level" hint="Optional — overstock alert when total stock exceeds this">
+            <Input
+              type="number"
+              min={0}
+              value={form.maxStockLevel ?? ''}
+              onChange={(e) => set('maxStockLevel', e.target.value === '' ? undefined : Number(e.target.value))}
+            />
+          </FormField>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <FormField label="Expiry Alert (days)" hint="Alert when a batch is within N days of expiry">
             <Input
               type="number"

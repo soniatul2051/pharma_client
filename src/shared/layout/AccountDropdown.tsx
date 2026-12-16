@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
 import { useThemeStore } from '../stores/themeStore';
-import { getStoredAccessToken } from '../lib/apiClient';
 import { logoutRequest } from '@/features/auth/api/auth.api';
 import { clearSession } from '@/features/auth/api/session';
 import { ROLE_LABELS } from '@/shared/types';
@@ -27,9 +26,7 @@ export const AccountDropdown: React.FC = () => {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    if (getStoredAccessToken()) {
-      await logoutRequest().catch(() => {});
-    }
+    await logoutRequest().catch(() => {});
     clearSession();
     setLoggingOut(false);
     navigate('/login');

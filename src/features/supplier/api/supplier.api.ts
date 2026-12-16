@@ -98,8 +98,12 @@ export interface RecordSupplierPaymentInput {
   note?: string;
 }
 
-export const recordSupplierPayment = (id: string, payload: RecordSupplierPaymentInput) =>
-  unwrap<{ payment: SupplierPayment; supplier: Supplier }>(apiClient.post(`/suppliers/${id}/payments`, payload));
+export const recordSupplierPayment = (id: string, payload: RecordSupplierPaymentInput, idempotencyKey?: string) =>
+  unwrap<{ payment: SupplierPayment; supplier: Supplier }>(
+    apiClient.post(`/suppliers/${id}/payments`, payload, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
+  );
 
 export const listSupplierPayments = (id: string) =>
   unwrap<SupplierPayment[]>(apiClient.get(`/suppliers/${id}/payments`));

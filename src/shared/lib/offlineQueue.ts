@@ -10,11 +10,23 @@ const STORAGE_KEY = 'pharmacore_offline_invoice_queue';
 
 export interface QueuedInvoice {
   localId: string;
+  idempotencyKey: string;
   queuedAt: string;
   payload: CreateInvoiceInput;
   /** Set after a sync attempt fails with a real server error (not just "offline") — surfaced to the user instead of retried forever. */
   lastError?: string;
 }
+
+export const generateIdempotencyKey = (): string => {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
 
 const readQueue = (): QueuedInvoice[] => {
   try {
@@ -32,9 +44,13 @@ const writeQueue = (queue: QueuedInvoice[]) => {
 
 export const listOfflineInvoices = (): QueuedInvoice[] => readQueue();
 
-export const enqueueOfflineInvoice = (payload: CreateInvoiceInput): QueuedInvoice => {
+export const enqueueOfflineInvoice = (
+  payload: CreateInvoiceInput,
+  idempotencyKey = generateIdempotencyKey(),
+): QueuedInvoice => {
   const entry: QueuedInvoice = {
     localId: `offline-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    idempotencyKey,
     queuedAt: new Date().toISOString(),
     payload,
   };

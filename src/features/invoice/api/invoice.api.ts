@@ -49,6 +49,7 @@ export const getInvoice = (id: string) => unwrap<Invoice>(apiClient.get(`/invoic
 export interface InvoiceItemInput {
   medicineId: string;
   quantity: number;
+  unit?: string;
   discountPct?: number;
   prescriptionNo?: string;
   doctorName?: string;
@@ -62,6 +63,7 @@ export interface CreateInvoiceInput {
   paymentSplits: { mode: PaymentMode; amount: number }[];
   prescriptionRef?: string;
   allowExpiredOverride?: boolean;
+  allowInteractionOverride?: boolean;
   overrideReason?: string;
   redeemLoyaltyPoints?: number;
   roundOff?: number;
@@ -72,8 +74,12 @@ export interface CreateInvoiceInput {
   creditLimitOverrideReason?: string;
 }
 
-export const createInvoice = (payload: CreateInvoiceInput) =>
-  unwrap<Invoice>(apiClient.post('/invoices', payload));
+export const createInvoice = (payload: CreateInvoiceInput, idempotencyKey?: string) =>
+  unwrap<Invoice>(
+    apiClient.post('/invoices', payload, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
+  );
 
 export interface CreateDraftInvoiceInput {
   branchId: string;
@@ -90,13 +96,22 @@ export const createDraftInvoice = (payload: CreateDraftInvoiceInput) =>
 export interface ConfirmDraftInvoiceInput {
   paymentSplits: { mode: PaymentMode; amount: number }[];
   allowExpiredOverride?: boolean;
+  allowInteractionOverride?: boolean;
   overrideReason?: string;
   redeemLoyaltyPoints?: number;
   roundOff?: number;
 }
 
-export const confirmDraftInvoice = (invoiceId: string, payload: ConfirmDraftInvoiceInput) =>
-  unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/confirm`, payload));
+export const confirmDraftInvoice = (
+  invoiceId: string,
+  payload: ConfirmDraftInvoiceInput,
+  idempotencyKey?: string,
+) =>
+  unwrap<Invoice>(
+    apiClient.post(`/invoices/${invoiceId}/confirm`, payload, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
+  );
 
 export interface InvoiceShareResult {
   shareId: string;
@@ -138,6 +153,18 @@ export const downloadInternalInvoicePdf = async (invoiceId: string): Promise<Blo
   return res.data as Blob;
 };
 
+// FR-3.4: sales delivery challan PDF (goods-movement paperwork) for a dispatched invoice.
+export const downloadDeliveryChallan = async (invoiceId: string): Promise<Blob> => {
+  const res = await apiClient.get(`/invoices/${invoiceId}/delivery-challan`, { responseType: 'blob' });
+  return res.data as Blob;
+};
+
+// GST credit note PDF for a sales return.
+export const downloadCreditNote = async (returnId: string): Promise<Blob> => {
+  const res = await apiClient.get(`/invoices/returns/${returnId}/credit-note`, { responseType: 'blob' });
+  return res.data as Blob;
+};
+
 export const cancelInvoice = (invoiceId: string, reason: string) =>
   unwrap<Invoice>(apiClient.post(`/invoices/${invoiceId}/cancel`, { reason }));
 
@@ -172,3 +199,17 @@ export interface NarcoticsRegisterEntry {
 
 export const listNarcoticsRegister = (params: { branchId?: string; from?: string; to?: string } = {}) =>
   unwrap<NarcoticsRegisterEntry[]>(apiClient.get('/invoices/narcotics-register', { params }));
+
+export interface InvoiceNumbering {
+  prefixCode: string;
+  padding: number;
+  currentCount: number;
+  startingNumber: number;
+}
+
+// Invoice number format config — editing prefix/padding reformats FUTURE
+// invoices only (the running counter is never touched server-side).
+export const getInvoiceNumbering = () => unwrap<InvoiceNumbering>(apiClient.get('/invoices/numbering'));
+
+export const updateInvoiceNumbering = (payload: { prefixCode: string; padding: number }) =>
+  unwrap<InvoiceNumbering>(apiClient.patch('/invoices/numbering', payload));

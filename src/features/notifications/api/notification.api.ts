@@ -31,3 +31,9 @@ export const dispatchLowStockAlerts = (branchId?: string) =>
 
 export const dispatchExpiryAlerts = (branchId?: string) =>
   unwrap<{ alerted: number; itemCount: number }>(apiClient.post('/notifications/alerts/expiry', {}, { params: branchId ? { branchId } : {} }));
+
+// FR-8.5/FR-18.3: dispatch SMS payment-due reminders to every customer with an
+// outstanding balance. Backend endpoint + daily cron already exist; this is the
+// manual on-demand trigger for the Customers → Pending Dues screen.
+export const sendPaymentDueReminders = () =>
+  unwrap<{ customersNotified: number }>(apiClient.post('/notifications/reminders/payment-due'));

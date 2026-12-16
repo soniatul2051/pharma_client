@@ -18,7 +18,7 @@ export const trySyncOfflineInvoices = async (): Promise<SyncResult> => {
 
   for (const entry of queue) {
     try {
-      await invoiceApi.createInvoice(entry.payload);
+      await invoiceApi.createInvoice(entry.payload, entry.idempotencyKey);
       removeOfflineInvoice(entry.localId);
       synced++;
     } catch (err) {

@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessionStore } from '../store/sessionStore';
-import { getStoredAccessToken } from '@/shared/lib/apiClient';
 import { logoutRequest } from '../api/auth.api';
 import { clearSession } from '../api/session';
 import { toast } from '@/shared/stores/toastStore';
@@ -27,9 +26,7 @@ export const IdleSessionMonitor: React.FC = () => {
     const timeoutMs = idleTimeoutMinutes * 60 * 1000;
 
     const doLogout = async () => {
-      if (getStoredAccessToken()) {
-        await logoutRequest().catch(() => {});
-      }
+      await logoutRequest().catch(() => {});
       clearSession();
       toast.error(`Signed out after ${idleTimeoutMinutes} minute${idleTimeoutMinutes === 1 ? '' : 's'} of inactivity.`);
       navigate('/login');

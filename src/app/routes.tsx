@@ -47,6 +47,9 @@ const IntegrationHub = named(() => import('@/features/integration'), 'Integratio
 const DoctorsAndPrescriptions = named(() => import('@/features/doctor'), 'DoctorsAndPrescriptions');
 const Expenses = named(() => import('@/features/expense'), 'Expenses');
 const Reports = named(() => import('@/features/reports'), 'Reports');
+const Accounting = named(() => import('@/features/accounting'), 'Accounting');
+const ActivityLog = named(() => import('@/features/activity-log'), 'ActivityLog');
+const ShortBook = named(() => import('@/features/short-book'), 'ShortBook');
 const Compliance = named(() => import('@/features/compliance'), 'Compliance');
 const CRMAndMarketing = named(() => import('@/features/crm'), 'CRMAndMarketing');
 const InsuranceClaims = named(() => import('@/features/insurance'), 'InsuranceClaims');
@@ -102,6 +105,9 @@ const PREFETCH: Record<string, () => Promise<unknown>> = {
   '/prescriptions': () => import('@/features/doctor'),
   '/expenses': () => import('@/features/expense'),
   '/reports': () => import('@/features/reports'),
+  '/accounting': () => import('@/features/accounting'),
+  '/activity-log': () => import('@/features/activity-log'),
+  '/short-book': () => import('@/features/short-book'),
   '/compliance': () => import('@/features/compliance'),
   '/crm': () => import('@/features/crm'),
   '/insurance-claims': () => import('@/features/insurance'),
@@ -171,6 +177,9 @@ export const PROTECTED_ROUTES: AppRouteDefinition[] = [
   withPrefetch('/prescriptions', <DoctorsAndPrescriptions />, 'doctors_prescriptions'),
   withPrefetch('/expenses', <Expenses />, 'expenses'),
   withPrefetch('/reports', <Reports />, 'accounting_ui'),
+  withPrefetch('/accounting', <Accounting />, 'accounting_ui'),
+  withPrefetch('/activity-log', <ActivityLog />),
+  withPrefetch('/short-book', <ShortBook />, 'inventory_management'),
   withPrefetch('/compliance', <Compliance />, 'compliance_management'),
   withPrefetch('/crm', <CRMAndMarketing />, 'crm_marketing'),
   withPrefetch('/insurance-claims', <InsuranceClaims />, 'insurance_claims'),

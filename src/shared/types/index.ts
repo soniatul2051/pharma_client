@@ -326,6 +326,7 @@ export interface Medicine {
   manufacturer?: string;
   category?: string;
   unit: string;
+  unitConversions?: { unit: string; factorToBase: number }[];
   hsnCode?: string;
   gstPercent: number;
   scheduleType: ScheduleType;
@@ -333,6 +334,7 @@ export interface Medicine {
   coldChainMinTemp?: number;
   coldChainMaxTemp?: number;
   lowStockThreshold: number;
+  maxStockLevel?: number;
   expiryAlertDays: number;
   rackLocation?: string;
   barcode?: string;
@@ -457,6 +459,12 @@ export interface ExcursionBatch extends Omit<Batch, 'medicineId' | 'branchId'> {
 
 export interface LowStockItem {
   medicine: { _id: string; name: string; genericName?: string; lowStockThreshold: number; unit: string };
+  branchId: string;
+  totalQuantity: number;
+}
+
+export interface OverstockItem {
+  medicine: { _id: string; name: string; genericName?: string; maxStockLevel: number; unit: string };
   branchId: string;
   totalQuantity: number;
 }

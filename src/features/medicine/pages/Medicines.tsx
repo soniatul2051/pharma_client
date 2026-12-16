@@ -29,7 +29,7 @@ import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import { MEDICINE_IMPORT_FIELDS } from '../components/medicineImportFields';
 import { BATCH_IMPORT_FIELDS } from '../components/batchImportFields';
 
-type Tab = 'all' | 'low-stock' | 'expiring' | 'ledger';
+type Tab = 'all' | 'low-stock' | 'overstock' | 'expiring' | 'ledger';
 
 const scheduleTone = (s: ScheduleType): 'slate' | 'amber' | 'rose' | 'purple' => {
   if (s === 'OTC') return 'slate';
@@ -91,6 +91,12 @@ export const Medicines: React.FC = () => {
     queryKey: ['medicines-low-stock', activeBranchId],
     queryFn: () => medicineApi.listLowStockMedicines(activeBranchId ?? undefined),
     enabled: tab === 'low-stock',
+  });
+
+  const { data: overstock, isLoading: overstockLoading } = useQuery({
+    queryKey: ['medicines-overstock', activeBranchId],
+    queryFn: () => medicineApi.listOverstockMedicines(activeBranchId ?? undefined),
+    enabled: tab === 'overstock',
   });
 
   const { data: expiring, isLoading: expiringLoading } = useQuery({
@@ -208,6 +214,7 @@ export const Medicines: React.FC = () => {
         {([
           ['all', 'All Medicines', Pill],
           ['low-stock', 'Low Stock', AlertTriangle],
+          ['overstock', 'Overstock', Layers],
           ['expiring', 'Expiring Batches', Snowflake],
           ['ledger', 'Stock Ledger', ScrollText],
         ] as const).map(([key, label, Icon]) => (
@@ -308,6 +315,45 @@ export const Medicines: React.FC = () => {
                         <Badge tone="rose">{item.totalQuantity}</Badge>
                       </td>
                       <td className="px-4 py-3 text-slate-600">{item.medicine.lowStockThreshold}</td>
+                      <td className="px-4 py-3 text-slate-500">{item.medicine.unit}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'overstock' && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex-1 min-h-0 flex flex-col">
+          <div className="overflow-auto flex-1 min-h-0">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  {['Medicine', 'Current Stock', 'Max Level', 'Unit'].map((h) => (
+                    <th key={h} className="text-left px-4 py-3 text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {overstockLoading ? (
+                  <tr><td colSpan={4} className="px-4 py-10 text-center text-xs text-slate-400">Loading…</td></tr>
+                ) : !overstock || overstock.length === 0 ? (
+                  <tr><td colSpan={4} className="px-4 py-10"><EmptyState title="No overstocked medicines" message="Nothing is above its maximum stock level. Set a Max Stock Level on a medicine to start tracking overstock." /></td></tr>
+                ) : (
+                  overstock.map((item, i) => (
+                    <tr key={`${item.medicine._id}-${i}`} className="hover:bg-slate-50/60">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-800">{item.medicine.name}</div>
+                        <div className="text-[11px] text-slate-400">{item.medicine.genericName || '—'}</div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge tone="amber">{item.totalQuantity}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{item.medicine.maxStockLevel}</td>
                       <td className="px-4 py-3 text-slate-500">{item.medicine.unit}</td>
                     </tr>
                   ))

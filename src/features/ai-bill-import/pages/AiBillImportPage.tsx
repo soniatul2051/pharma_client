@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Sparkles, History, CheckCircle2, ArrowRight, Loader2, Upload } from 'lucide-react';
-import { PageHeader } from '@/shared/ui/PageHeader';
+import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
 import { FormField, Select } from '@/shared/ui/Field';
 import { Badge } from '@/shared/ui/Badge';
@@ -18,6 +18,7 @@ import { ExtractionReviewWorkspace } from '../components/ExtractionReviewWorkspa
 
 export const AiBillImportPage: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const importIdParam = searchParams.get('importId');
 
@@ -119,25 +120,25 @@ export const AiBillImportPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="AI Bill Import"
-        subtitle="Upload supplier bill images or PDFs, extract medicine rows with Gemini AI, review matches, and commit verified stock."
-        actions={
-          <div className="flex items-center gap-2">
-            {activeRecord && (
-              <Button variant="secondary" icon={Upload} onClick={resetWizard}>
-                New Import
-              </Button>
-            )}
-            <Link to="/ai-bill-import/history">
-              <Button variant="secondary" icon={History}>
-                Import History
-              </Button>
-            </Link>
-          </div>
-        }
-      />
+    <Drawer
+      title="AI Bill Import"
+      subtitle="Scan a supplier bill with AI, review the rows, and commit stock."
+      onClose={() => navigate(-1)}
+      widthClass="max-w-7xl"
+    >
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {activeRecord && (
+            <Button variant="secondary" icon={Upload} onClick={resetWizard}>
+              New Import
+            </Button>
+          )}
+          <Link to="/ai-bill-import/history">
+            <Button variant="secondary" icon={History}>
+              Import History
+            </Button>
+          </Link>
+        </div>
 
       {!activeRecord && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5 shadow-sm">
@@ -261,6 +262,7 @@ export const AiBillImportPage: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </Drawer>
   );
 };

@@ -12,6 +12,8 @@ import { AUTH_ROUTES, PROTECTED_ROUTES } from '@/app/routes';
 import { bootstrapSession } from '@/features/auth/api/session';
 import { IdleSessionMonitor } from '@/features/auth/components/IdleSessionMonitor';
 import { FeatureGuard } from '@/shared/components/FeatureGuard';
+import { RoleGuard } from '@/shared/components/RoleGuard';
+import { ErrorBoundary } from '@/shared/ui/ErrorBoundary';
 import { RealtimeProvider } from './RealtimeProvider';
 
 // A separate auth surface and layout tree of its own — never needed by a staff
@@ -77,7 +79,9 @@ const LayoutWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   <AuthGuard>
     <IdleSessionMonitor />
     <AppShell>
-      <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+      </ErrorBoundary>
     </AppShell>
   </AuthGuard>
 );
@@ -108,7 +112,9 @@ export const App: React.FC = () => {
               path={route.path}
               element={
                 <LayoutWrapper>
-                  <FeatureGuard featureKey={route.featureKey}>{route.element}</FeatureGuard>
+                  <RoleGuard path={route.path}>
+                    <FeatureGuard featureKey={route.featureKey}>{route.element}</FeatureGuard>
+                  </RoleGuard>
                 </LayoutWrapper>
               }
             />

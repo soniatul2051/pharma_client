@@ -87,6 +87,8 @@ export interface AiBillImportMedicineRow {
   convertedQuantity?: number | null;
   unitConversionRequired: boolean;
   unitConversionConfirmed: boolean;
+  /** AI-06: a possible match must be confirmed by a person before import. */
+  matchConfirmed?: boolean;
   include: boolean;
 }
 
@@ -160,6 +162,7 @@ export interface AiBillImportRecord {
   errorMessage?: string;
   retryCount: number;
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string;
 }
 

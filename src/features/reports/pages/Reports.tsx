@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   FileType,
   FileCode2,
+  Download,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { FormField, Input, Select } from '@/shared/ui/Field';
@@ -173,12 +174,89 @@ export const Reports: React.FC = () => {
     downloadBlob(blob, `profit-and-loss.${format === 'excel' ? 'xlsx' : format === 'tally' ? 'xml' : format}`);
   };
 
+  // Client-side CSV export for the non-P&L tabs (the P&L tab has its own
+  // server-rendered Excel/CSV/PDF/Tally export). Builds the CSV straight from
+  // the already-loaded report data — no extra request.
+  const csvCell = (v: string | number) => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const toCsv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n');
+  const rangeSuffix = `${appliedRange.from}_to_${appliedRange.to}`;
+
+  const buildTabCsv = (): { filename: string; csv: string } | null => {
+    switch (tab) {
+      case 'sales':
+        return sales
+          ? {
+              filename: `sales-report-${rangeSuffix}.csv`,
+              csv: toCsv([['Medicine', 'Qty Sold', 'Revenue'], ...sales.topMedicines.map((r) => [r.medicineName, r.qty, r.revenue])]),
+            }
+          : null;
+      case 'purchases':
+        return purchases
+          ? {
+              filename: `purchase-report-${rangeSuffix}.csv`,
+              csv: toCsv([['Supplier', 'Purchase Orders', 'Amount'], ...purchases.bySupplier.map((r) => [r.supplierName, r.poCount, r.amount])]),
+            }
+          : null;
+      case 'stock':
+        return stock
+          ? {
+              filename: 'stock-report.csv',
+              csv: toCsv([
+                ['Category', 'SKUs', 'Units', 'Stock Value', 'Potential Revenue'],
+                ...stock.byCategory.map((r) => [r.category, r.skuCount, r.units, r.stockValue, r.potentialRevenue]),
+              ]),
+            }
+          : null;
+      case 'movers':
+        return movers
+          ? {
+              filename: `movers-report-${rangeSuffix}.csv`,
+              csv: toCsv([
+                ['Category', 'Medicine', 'Qty Sold', 'Current Stock'],
+                ...movers.fastMovers.map((r) => ['Fast Mover', r.medicineName, r.qty, r.currentStock]),
+                ...movers.slowMovers.map((r) => ['Slow Mover', r.medicineName, r.qty, r.currentStock]),
+                ...movers.deadStock.map((r) => ['Dead Stock', r.medicineName, 0, r.currentStock]),
+              ]),
+            }
+          : null;
+      case 'branches':
+        return branchPerf
+          ? {
+              filename: `branch-performance-${rangeSuffix}.csv`,
+              csv: toCsv([
+                ['Branch', 'Invoices', 'Avg Bill', 'Gross Profit', 'Revenue'],
+                ...branchPerf.branches.map((r) => [r.branchName, r.invoices, r.avgBillValue, r.grossProfit, r.revenue]),
+              ]),
+            }
+          : null;
+      default:
+        return null;
+    }
+  };
+
+  const handleExportCsv = () => {
+    const result = buildTabCsv();
+    if (!result) return;
+    downloadBlob(new Blob([result.csv], { type: 'text/csv;charset=utf-8;' }), result.filename);
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
         title="Reports"
         subtitle="Sales, purchases, stock and profitability — filterable by date and branch"
-        actions={tab === 'pl' ? <ExportMenu formats={PL_EXPORT_FORMATS} onExport={handleExportPL} /> : undefined}
+        actions={
+          tab === 'pl' ? (
+            <ExportMenu formats={PL_EXPORT_FORMATS} onExport={handleExportPL} />
+          ) : (
+            <Button variant="secondary" icon={Download} onClick={handleExportCsv} disabled={!buildTabCsv()}>
+              Export CSV
+            </Button>
+          )
+        }
       />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200 flex-wrap">

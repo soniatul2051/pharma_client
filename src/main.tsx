@@ -2,6 +2,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from '@/app/App.tsx'
+import { initSentry, setSentryUser } from '@/shared/lib/sentry'
+import { useSessionStore } from '@/features/auth/store/sessionStore'
+
+// 7.7: error tracking; a no-op unless VITE_SENTRY_DSN was set at build time.
+void initSentry().catch(() => { /* never block the app on error tracking */ })
+useSessionStore.subscribe((state, prev) => {
+  if (state.currentUser === prev.currentUser) return
+  const u = state.currentUser
+  setSentryUser(u ? { id: u._id, businessId: u.businessId, role: u.role } : null)
+})
 
 // Apply the persisted theme before first paint to avoid a light flash.
 try {

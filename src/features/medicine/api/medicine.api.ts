@@ -5,6 +5,7 @@ import type {
   Batch,
   ExpiringBatch,
   LowStockItem,
+  OverstockItem,
   MedicineSupplierRow,
   PaginatedResult,
   StockAdjustmentType,
@@ -84,6 +85,9 @@ export const listExpiringBatches = (branchId?: string, days?: number) =>
 
 export const listLowStockMedicines = (branchId?: string) =>
   unwrap<LowStockItem[]>(apiClient.get('/medicines/alerts/low-stock', { params: { branchId } }));
+
+export const listOverstockMedicines = (branchId?: string) =>
+  unwrap<OverstockItem[]>(apiClient.get('/medicines/alerts/overstock', { params: { branchId } }));
 
 export interface StockAdjustmentInput {
   batchId: string;

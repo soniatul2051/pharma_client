@@ -13,6 +13,7 @@ import {
   FilterX,
   Share2,
   MessageCircle,
+  Hash,
 } from "lucide-react";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { DataTable, type Column } from "@/shared/ui/DataTable";
@@ -22,7 +23,7 @@ import { Select } from "@/shared/ui/Field";
 import { StatusBadge } from "@/shared/ui/Badge";
 import { RowActionsMenu } from "@/shared/ui/RowActionsMenu";
 import { useSessionStore, useIsFeatureEnabled } from "@/features/auth/store/sessionStore";
-import { InvoiceStatus, type Invoice } from "@/shared/types";
+import { InvoiceStatus, Role, type Invoice } from "@/shared/types";
 import { usePersistedPageSize } from '@/shared/lib/usePersistedPageSize';
 import * as invoiceApi from "../api/invoice.api";
 import type { InvoiceExportFormat } from "../api/invoice.api";
@@ -31,6 +32,7 @@ import { CancelInvoiceModal } from "../components/CancelInvoiceModal";
 import { CollectInvoicePaymentModal } from "../components/CollectInvoicePaymentModal";
 import { InvoiceBulkImportModal } from "../components/InvoiceBulkImportModal";
 import { ShareInvoiceModal } from "../components/ShareInvoiceModal";
+import { InvoiceNumberingModal } from "../components/InvoiceNumberingModal";
 import { buildWhatsAppInvoiceMessage, openWhatsAppShare } from "../lib/shareInvoice";
 import { toast } from "@/shared/stores/toastStore";
 import { apiErrorMessage } from "@/shared/lib/apiClient";
@@ -68,6 +70,7 @@ const EXPORT_FORMATS: {
 export const Invoices: React.FC = () => {
   const activeBranchId = useSessionStore((s) => s.activeBranchId);
   const business = useSessionStore((s) => s.business);
+  const currentUser = useSessionStore((s) => s.currentUser);
   const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
   const queryClient = useQueryClient();
 
@@ -86,6 +89,7 @@ export const Invoices: React.FC = () => {
   const [collectTarget, setCollectTarget] = useState<Invoice | null>(null);
   const [shareTarget, setShareTarget] = useState<Invoice | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [numberingOpen, setNumberingOpen] = useState(false);
 
   const handleDatePreset = (preset: DatePreset) => {
     setPage(1);
@@ -133,6 +137,7 @@ export const Invoices: React.FC = () => {
 
   // Any filter narrowing the list — drives the Clear button below.
   const isFiltered = search !== "" || status !== "all" || datePreset !== "all";
+  const canManageNumbering = !!currentUser && ([Role.OWNER, Role.SUPER_ADMIN, Role.ADMIN] as Role[]).includes(currentUser.role);
 
   const resetFilters = () => {
     setSearch("");
@@ -447,6 +452,11 @@ export const Invoices: React.FC = () => {
                 commented out with them still inside it, so they were
                 unreachable — they belong with the table anyway. */}
             <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0 justify-end sm:justify-start lg:justify-end">
+              {canManageNumbering && (
+                <Button variant="secondary" size="sm" icon={Hash} onClick={() => setNumberingOpen(true)}>
+                  Numbering
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 size="sm"
@@ -518,6 +528,8 @@ export const Invoices: React.FC = () => {
           onClose={() => setShareTarget(null)}
         />
       )}
+
+      {numberingOpen && <InvoiceNumberingModal onClose={() => setNumberingOpen(false)} />}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   User, Package, CreditCard, Landmark, Phone, Mail, Globe, MapPin,
@@ -15,6 +15,7 @@ import { toast } from '@/shared/stores/toastStore';
 import { BankDetails } from '@/shared/components/bank/BankDetails';
 import { BankEntityModel, SUPPLIER_TYPE_LABELS, type Supplier, type PurchaseOrder } from '@/shared/types';
 import * as supplierApi from '../api/supplier.api';
+import { generateIdempotencyKey } from '@/shared/lib/offlineQueue';
 import * as purchaseOrderApi from '../../purchase-order/api/purchaseOrder.api';
 import { PODetailDrawer } from '../../purchase-order/pages/PODetailDrawer';
 import { SupplierFormDrawer } from './SupplierFormDrawer';
@@ -309,6 +310,7 @@ const RecordPaymentModal: React.FC<{ supplier: Supplier; onClose: () => void; on
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -317,7 +319,15 @@ const RecordPaymentModal: React.FC<{ supplier: Supplier; onClose: () => void; on
     setError('');
     setSaving(true);
     try {
-      await supplierApi.recordSupplierPayment(supplier._id, { amount, method, reference: reference || undefined, note: note || undefined });
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      await supplierApi.recordSupplierPayment(
+        supplier._id,
+        { amount, method, reference: reference || undefined, note: note || undefined },
+        idempotencyKeyRef.current,
+      );
+      idempotencyKeyRef.current = null;
       toast.success('Payment recorded');
       onRecorded();
     } catch (err) {
@@ -342,10 +352,10 @@ const RecordPaymentModal: React.FC<{ supplier: Supplier; onClose: () => void; on
         {error && <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">{error}</div>}
         <p className="text-xs text-slate-500">Outstanding balance: <span className="font-semibold text-slate-700">{currency(supplier.payableBalance)}</span></p>
         <FormField label="Amount" required>
-          <Input type="number" min={0.01} max={supplier.payableBalance} step={0.01} required value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+          <Input type="number" min={0.01} max={supplier.payableBalance} step={0.01} required value={amount} onChange={(e) => { idempotencyKeyRef.current = null; setAmount(Number(e.target.value)); }} />
         </FormField>
         <FormField label="Payment Method" required>
-          <Select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <Select value={method} onChange={(e) => { idempotencyKeyRef.current = null; setMethod(e.target.value); }}>
             <option value="cash">Cash</option>
             <option value="upi">UPI</option>
             <option value="cheque">Cheque</option>

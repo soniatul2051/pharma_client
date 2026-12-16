@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2, Smartphone, Share2 } from 'lucide-react';
+import { Printer, MessageCircle, Mail, Ban, CreditCard, FileCheck2, Smartphone, Share2, Truck, FileText } from 'lucide-react';
 import { Drawer } from '@/shared/ui/Drawer';
 import { Button } from '@/shared/ui/Button';
+import { openBlobInNewTab } from '@/shared/ui/ExportMenu';
 import { Badge, StatusBadge } from '@/shared/ui/Badge';
 import { FormField, Input, Textarea } from '@/shared/ui/Field';
 import { apiErrorMessage } from '@/shared/lib/apiClient';
@@ -34,6 +35,8 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const [einvoiceResult, setEinvoiceResult] = useState<{ irn: string; qrCode: string } | null>(null);
   const [sendingReceipt, setSendingReceipt] = useState<'sms' | 'whatsapp' | 'email' | null>(null);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [challanLoading, setChallanLoading] = useState(false);
+  const [creditNoteLoading, setCreditNoteLoading] = useState<string | null>(null);
 
   const business = useSessionStore((s) => s.business);
   const sharingEnabled = useIsFeatureEnabled('digital_invoice_sharing');
@@ -46,6 +49,30 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
   const handlePrint = () => {
     if (!business) return;
     printInvoiceTemplate(business.invoiceTemplateKey, invoiceToTemplateData(invoice, business));
+  };
+
+  const handleDeliveryChallan = async () => {
+    setChallanLoading(true);
+    try {
+      const blob = await invoiceApi.downloadDeliveryChallan(invoice._id);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate the delivery challan.'));
+    } finally {
+      setChallanLoading(false);
+    }
+  };
+
+  const handleCreditNote = async (returnId: string) => {
+    setCreditNoteLoading(returnId);
+    try {
+      const blob = await invoiceApi.downloadCreditNote(returnId);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate the credit note.'));
+    } finally {
+      setCreditNoteLoading(null);
+    }
   };
 
   const customer = typeof invoice.customerId === 'object' ? invoice.customerId : null;
@@ -185,6 +212,11 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
             <Button variant="secondary" size="sm" icon={Printer} onClick={handlePrint} disabled={!business}>
               Print
             </Button>
+            {invoice.status !== 'draft' && (
+              <Button variant="secondary" size="sm" icon={Truck} loading={challanLoading} onClick={handleDeliveryChallan}>
+                Challan
+              </Button>
+            )}
             {invoice.status !== 'cancelled' && invoice.status !== 'draft' && (
               <Button variant="danger" size="sm" icon={Ban} onClick={() => setCancelling(true)}>
                 Cancel
@@ -298,9 +330,14 @@ export const InvoiceDetailDrawer: React.FC<{ invoice: Invoice; onClose: () => vo
             <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Returns Recorded</h3>
             <div className="space-y-1.5">
               {returns.map((r) => (
-                <div key={r._id} className="flex justify-between text-xs bg-white border border-slate-200 rounded-lg p-2.5">
+                <div key={r._id} className="flex items-center justify-between gap-2 text-xs bg-white border border-slate-200 rounded-lg p-2.5">
                   <span className="text-slate-500">{new Date(r.createdAt).toLocaleDateString('en-IN')} · {r.reason}</span>
-                  <span className="font-semibold text-slate-700">{currency(r.totalRefund)}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-semibold text-slate-700">{currency(r.totalRefund)}</span>
+                    <Button variant="secondary" size="xs" icon={FileText} loading={creditNoteLoading === r._id} onClick={() => handleCreditNote(r._id)}>
+                      Credit Note
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

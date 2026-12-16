@@ -12,5 +12,9 @@ export interface RecordPaymentInput {
   invoiceId?: string;
 }
 
-export const recordPayment = (payload: RecordPaymentInput) =>
-  unwrap<CustomerPayment>(apiClient.post('/payments', payload));
+export const recordPayment = (payload: RecordPaymentInput, idempotencyKey?: string) =>
+  unwrap<CustomerPayment>(
+    apiClient.post('/payments', payload, {
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+    }),
+  );

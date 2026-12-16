@@ -1,5 +1,5 @@
 import { useSessionStore } from '../store/sessionStore';
-import { clearStoredAccessToken, getStoredAccessToken, setStoredAccessToken } from '@/shared/lib/apiClient';
+import { clearStoredAccessToken, setStoredAccessToken } from '@/shared/lib/apiClient';
 import type { AuthenticatedUser } from '@/shared/types';
 import { getMe, type LoginResult } from './auth.api';
 import { getMyBusiness } from '@/features/business/api/business.api';
@@ -34,15 +34,9 @@ export const clearSession = () => {
   useSessionStore.getState().reset();
 };
 
-/** Restores a session from a persisted access token on hard refresh/app load. */
+/** Restores a session from the httpOnly session cookie on hard refresh/app load. */
 export const bootstrapSession = async () => {
   const store = useSessionStore.getState();
-  const token = getStoredAccessToken();
-
-  if (!token) {
-    store.setIsBootstrapping(false);
-    return;
-  }
 
   try {
     const user = await getMe();

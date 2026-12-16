@@ -16,6 +16,7 @@ import { PaymentMode, PAYMENT_MODE_LABELS, CUSTOMER_SOURCE_LABELS, type Customer
 import * as customerApi from '../api/customer.api';
 import * as paymentApi from '../api/payment.api';
 import * as invoiceApi from '@/features/invoice/api/invoice.api';
+import { generateIdempotencyKey } from '@/shared/lib/offlineQueue';
 import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
 
@@ -283,6 +284,7 @@ function PaymentsTab({ customer }: { customer: Customer }) {
   const [amount, setAmount] = useState(0);
   const [mode, setMode] = useState<PaymentMode>(PaymentMode.CASH);
   const [note, setNote] = useState('');
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const { data: payments, isLoading } = useQuery({
     queryKey: ['customer-payments', customer._id],
@@ -290,8 +292,17 @@ function PaymentsTab({ customer }: { customer: Customer }) {
   });
 
   const recordMutation = useMutation({
-    mutationFn: () => paymentApi.recordPayment({ customerId: customer._id, amount, mode, note: note || undefined }),
+    mutationFn: () => {
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      return paymentApi.recordPayment(
+        { customerId: customer._id, amount, mode, note: note || undefined },
+        idempotencyKeyRef.current,
+      );
+    },
     onSuccess: () => {
+      idempotencyKeyRef.current = null;
       toast.success('Payment recorded.');
       queryClient.invalidateQueries({ queryKey: ['customer-payments', customer._id] });
       queryClient.invalidateQueries({ queryKey: ['customer', customer._id] });
@@ -311,7 +322,7 @@ function PaymentsTab({ customer }: { customer: Customer }) {
     <div className="space-y-3">
       <div className="flex justify-end">
         {customer.outstandingDue > 0 && (
-          <Button size="sm" icon={Plus} onClick={() => { setRecording((r) => !r); setAmount(customer.outstandingDue); }}>
+          <Button size="sm" icon={Plus} onClick={() => { idempotencyKeyRef.current = null; setRecording((r) => !r); setAmount(customer.outstandingDue); }}>
             Record Payment
           </Button>
         )}
@@ -323,11 +334,11 @@ function PaymentsTab({ customer }: { customer: Customer }) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Amount</label>
-              <Input type="number" min={0} max={customer.outstandingDue} value={amount} onChange={(e) => setAmount(Number(e.target.value))} />
+              <Input type="number" min={0} max={customer.outstandingDue} value={amount} onChange={(e) => { idempotencyKeyRef.current = null; setAmount(Number(e.target.value)); }} />
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Mode</label>
-              <Select value={mode} onChange={(e) => setMode(e.target.value as PaymentMode)}>
+              <Select value={mode} onChange={(e) => { idempotencyKeyRef.current = null; setMode(e.target.value as PaymentMode); }}>
                 {Object.values(PaymentMode).map((m) => <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>)}
               </Select>
             </div>

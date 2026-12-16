@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins, FilterX } from 'lucide-react';
+import { Plus, Users, Receipt, Eye, Pencil, Trash2, Download, Upload, MessageCircle, UserCheck, UserX, Wallet, HandCoins, FilterX, BellRing } from 'lucide-react';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Badge } from '@/shared/ui/Badge';
@@ -12,6 +12,7 @@ import { apiErrorMessage } from '@/shared/lib/apiClient';
 import { toast } from '@/shared/stores/toastStore';
 import type { Customer } from '@/shared/types';
 import * as customerApi from '../api/customer.api';
+import * as notificationApi from '@/features/notifications/api/notification.api';
 import { CustomerFormDrawer } from './CustomerFormDrawer';
 import { CustomerDetailDrawer } from './CustomerDetailDrawer';
 import { QueuedImportModal } from '@/shared/components/QueuedImportModal';
@@ -52,6 +53,8 @@ export const Customers: React.FC = () => {
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [remindOpen, setRemindOpen] = useState(false);
+  const [reminding, setReminding] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isLoading } = useQuery({
@@ -105,6 +108,19 @@ export const Customers: React.FC = () => {
       toast.error(apiErrorMessage(err, 'Bulk deactivation failed.'));
     } finally {
       setBulkDeleting(false);
+    }
+  };
+
+  const handleSendReminders = async () => {
+    setReminding(true);
+    try {
+      const res = await notificationApi.sendPaymentDueReminders();
+      toast.success(`Payment-due reminders dispatched to ${res.customersNotified} customer(s).`);
+      setRemindOpen(false);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not send reminders.'));
+    } finally {
+      setReminding(false);
     }
   };
 
@@ -330,6 +346,7 @@ export const Customers: React.FC = () => {
                 {dues ? `${dues.length} customer${dues.length === 1 ? '' : 's'} with an outstanding balance` : ''}
               </span>
               <div className="ml-auto flex items-center gap-2">
+                <Button variant="secondary" size="sm" icon={BellRing} disabled={!dues || dues.length === 0} onClick={() => setRemindOpen(true)}>Send Reminders</Button>
                 <Button variant="secondary" size="sm" icon={Download} onClick={() => setExportOpen(true)}>Export</Button>
                 <Button size="sm" icon={Plus} onClick={() => setFormCustomer(null)}>Add Customer</Button>
               </div>
@@ -365,6 +382,18 @@ export const Customers: React.FC = () => {
           loading={deleting}
           onConfirm={handleDelete}
           onCancel={() => setDeleteTarget(null)}
+        />
+      )}
+
+      {remindOpen && (
+        <ConfirmDialog
+          title="Send payment-due reminders?"
+          message={`An SMS payment-due reminder will be sent to ${dues?.length ?? 0} customer(s) with an outstanding balance.`}
+          confirmLabel="Send Reminders"
+          danger={false}
+          loading={reminding}
+          onConfirm={handleSendReminders}
+          onCancel={() => setRemindOpen(false)}
         />
       )}
 

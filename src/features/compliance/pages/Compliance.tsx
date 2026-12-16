@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, Truck, ShieldAlert, Search } from 'lucide-react';
+import { FileText, Truck, ShieldAlert, Search, Download } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { FormField, Input } from '@/shared/ui/Field';
 import { SearchInput } from '@/shared/ui/SearchInput';
 import { Badge } from '@/shared/ui/Badge';
 import { Button } from '@/shared/ui/Button';
+import { downloadBlob } from '@/shared/ui/ExportMenu';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { firstOfMonth, today, endOfDayISO } from '@/shared/lib/dates';
 import * as complianceApi from '../api/compliance.api';
@@ -44,9 +45,66 @@ export const Compliance: React.FC = () => {
     enabled: false,
   });
 
+  // Client-side CSV export for the GSTR summary and E-Way Bill tabs — built
+  // straight from the loaded data so an accountant can download the filing
+  // dataset without another request.
+  const csvCell = (v: string | number) => {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const toCsv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n');
+
+  const buildTabCsv = (): { filename: string; csv: string } | null => {
+    if (tab === 'gstr') {
+      return gstr && gstr.summary.length
+        ? {
+            filename: `gstr-summary-${from}_to_${to}.csv`,
+            csv: toCsv([
+              ['GST%', 'Taxable Value', 'CGST', 'SGST', 'IGST'],
+              ...gstr.summary.map((r) => [`${r.gstPercent}%`, r.taxableValue, r.cgst, r.sgst, r.igst]),
+            ]),
+          }
+        : null;
+    }
+    if (tab === 'eway') {
+      return ewayRows && ewayRows.length
+        ? {
+            filename: `eway-bill-${from}_to_${to}.csv`,
+            csv: toCsv([
+              ['Invoice', 'Date', 'Buyer', 'Inter-state', 'Total'],
+              ...ewayRows.map((r) => [
+                r.invNo,
+                new Date(r.date).toLocaleDateString('en-IN'),
+                r.buyer,
+                r.isInterState ? 'Yes' : 'No',
+                r.grandTotal,
+              ]),
+            ]),
+          }
+        : null;
+    }
+    return null;
+  };
+
+  const handleExportCsv = () => {
+    const result = buildTabCsv();
+    if (!result) return;
+    downloadBlob(new Blob([result.csv], { type: 'text/csv;charset=utf-8;' }), result.filename);
+  };
+
   return (
     <div className="space-y-5">
-      <PageHeader title="Compliance" subtitle="GST regulatory exports, license tracking, and document archive" />
+      <PageHeader
+        title="Compliance"
+        subtitle="GST regulatory exports, license tracking, and document archive"
+        actions={
+          tab === 'gstr' || tab === 'eway' ? (
+            <Button variant="secondary" icon={Download} onClick={handleExportCsv} disabled={!buildTabCsv()}>
+              Export CSV
+            </Button>
+          ) : undefined
+        }
+      />
 
       <div className="flex items-center gap-1.5 border-b border-slate-200 flex-wrap">
         {([

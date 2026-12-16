@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, ClipboardList, RotateCcw, ScanLine, Sparkles, Check, FileText } from 'lucide-react';
+import { Plus, ClipboardList, RotateCcw, Sparkles, Check, FileText, FileMinus } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { DataTable, type Column } from '@/shared/ui/DataTable';
 import { Pagination } from '@/shared/ui/Pagination';
@@ -17,7 +17,6 @@ import { Role, PurchaseOrderStatus, type PurchaseOrder } from '@/shared/types';
 import * as purchaseOrderApi from '../api/purchaseOrder.api';
 import { PurchaseOrderFormDrawer } from './PurchaseOrderFormDrawer';
 import { PODetailDrawer } from './PODetailDrawer';
-import { BillImportModal } from '../components/BillImportModal';
 
 type Tab = 'all' | 'drafts' | 'returns';
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -33,11 +32,11 @@ export const PurchaseOrders: React.FC = () => {
   const [tab, setTab] = useState<Tab>('all');
   const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
-  const [showBillImport, setShowBillImport] = useState(false);
   const [detail, setDetail] = useState<PurchaseOrder | null>(null);
   const [generating, setGenerating] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [printingReturnId, setPrintingReturnId] = useState<string | null>(null);
+  const [debitNoteId, setDebitNoteId] = useState<string | null>(null);
 
   const canGenerate = currentUser ? GENERATE_ROLES.includes(currentUser.role) : false;
   const canApprove = currentUser ? APPROVE_ROLES.includes(currentUser.role) : false;
@@ -93,6 +92,18 @@ export const PurchaseOrders: React.FC = () => {
     }
   };
 
+  const handleDebitNote = async (id: string) => {
+    setDebitNoteId(id);
+    try {
+      const blob = await purchaseOrderApi.getDebitNote(id);
+      openBlobInNewTab(blob);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not generate debit note.'));
+    } finally {
+      setDebitNoteId(null);
+    }
+  };
+
   const handleApprove = async (id: string) => {
     setApprovingId(id);
     try {
@@ -141,7 +152,6 @@ export const PurchaseOrders: React.FC = () => {
                 <Button variant="secondary" icon={Sparkles}>Import Purchase Invoice</Button>
               </Link>
             )}
-            <Button variant="secondary" icon={ScanLine} onClick={() => setShowBillImport(true)}>Import from Bill</Button>
             <Button icon={Plus} onClick={() => setShowForm(true)}>New Purchase Order</Button>
           </div>
         }
@@ -249,14 +259,24 @@ export const PurchaseOrders: React.FC = () => {
                       <td className="px-4 py-3 text-slate-600">{r.quantity}</td>
                       <td className="px-4 py-3 text-slate-500">{r.reason}</td>
                       <td className="px-4 py-3">
-                        <button
-                          disabled={printingReturnId === r._id}
-                          onClick={() => handlePrintReturnChallan(r._id)}
-                          className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 disabled:opacity-50"
-                          title="Print delivery challan"
-                        >
-                          <FileText className="h-3.5 w-3.5" /> Challan
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            disabled={printingReturnId === r._id}
+                            onClick={() => handlePrintReturnChallan(r._id)}
+                            className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-700 disabled:opacity-50"
+                            title="Print delivery challan (goods movement)"
+                          >
+                            <FileText className="h-3.5 w-3.5" /> Challan
+                          </button>
+                          <button
+                            disabled={debitNoteId === r._id}
+                            onClick={() => handleDebitNote(r._id)}
+                            className="flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                            title="Download GST debit note (taxable value + GST reversed)"
+                          >
+                            <FileMinus className="h-3.5 w-3.5" /> Debit Note
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -268,7 +288,6 @@ export const PurchaseOrders: React.FC = () => {
       )}
 
       {showForm && <PurchaseOrderFormDrawer onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); refetch(); }} />}
-      {showBillImport && <BillImportModal onClose={() => setShowBillImport(false)} onImported={refetch} />}
       {detail && <PODetailDrawer po={detail} onClose={() => setDetail(null)} />}
     </div>
   );

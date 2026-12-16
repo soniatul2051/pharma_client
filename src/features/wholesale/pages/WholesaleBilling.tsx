@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Search, Trash2, ShoppingCart, CheckCircle2, X, AlertTriangle, Users, Landmark, Share2, MessageCircle, Printer } from 'lucide-react';
@@ -50,8 +50,7 @@ export const WholesaleBilling: React.FC = () => {
   const [salesmanId, setSalesmanId] = useState('');
   const [notes, setNotes] = useState('');
   const [roundOff, setRoundOff] = useState(0);
-  const [paymentSplits, setPaymentSplits] = useState<{ mode: PaymentMode; amount: number }[]>([{ mode: PaymentMode.CREDIT, amount: 0 }]);
-  const [paymentTouched, setPaymentTouched] = useState(false);
+  const [paymentSplits, setPaymentSplits] = useState<{ mode: PaymentMode; amount: number }[]>([{ mode: PaymentMode.CASH, amount: 0 }]);
   const [allowCreditLimitOverride, setAllowCreditLimitOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -135,19 +134,14 @@ export const WholesaleBilling: React.FC = () => {
     })),
     roundOff,
   });
-  const paidTotal = paymentSplits.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const paidTotal = paymentSplits
+    .filter((p) => p.mode !== PaymentMode.CREDIT)
+    .reduce((s, p) => s + (Number(p.amount) || 0), 0);
   const balanceDue = Math.max(0, round2(grandTotal - paidTotal));
   const projectedOutstanding = customer ? round2(customer.outstandingDue + balanceDue) : 0;
   const overCreditLimit = !!(customer?.creditLimit != null && projectedOutstanding > customer.creditLimit);
 
-  useEffect(() => {
-    if (paymentTouched || paymentSplits.length !== 1) return;
-    setPaymentSplits([{ mode: paymentSplits[0].mode, amount: grandTotal }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [grandTotal, paymentTouched]);
-
   const updatePaymentSplit = (idx: number, patch: Partial<{ mode: PaymentMode; amount: number }>) => {
-    if ('amount' in patch) setPaymentTouched(true);
     setPaymentSplits((prev) => prev.map((p, i) => (i === idx ? { ...p, ...patch } : p)));
   };
 
@@ -158,8 +152,7 @@ export const WholesaleBilling: React.FC = () => {
     setSalesmanId('');
     setNotes('');
     setRoundOff(0);
-    setPaymentSplits([{ mode: PaymentMode.CREDIT, amount: 0 }]);
-    setPaymentTouched(false);
+    setPaymentSplits([{ mode: PaymentMode.CASH, amount: 0 }]);
     setAllowCreditLimitOverride(false);
     setOverrideReason('');
     setCompletedInvoice(null);
@@ -498,7 +491,9 @@ export const WholesaleBilling: React.FC = () => {
             {paymentSplits.map((p, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Select value={p.mode} onChange={(e) => updatePaymentSplit(i, { mode: e.target.value as PaymentMode })} className="py-1.5! text-xs flex-1">
-                  {Object.values(PaymentMode).map((m) => <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>)}
+                  {Object.values(PaymentMode)
+                    .filter((m) => m !== PaymentMode.CREDIT)
+                    .map((m) => <option key={m} value={m}>{PAYMENT_MODE_LABELS[m]}</option>)}
                 </Select>
                 <div className="relative flex-1">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-semibold pointer-events-none">₹</span>

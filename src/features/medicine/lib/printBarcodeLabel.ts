@@ -128,6 +128,15 @@ function renderQrSvg(value: string, scale: number): string {
   return renderToStaticMarkup(createElement(QRCodeSVG, { value, size: Math.round(46 * scale) }));
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /** Prints a sheet of scannable barcode + QR labels for a medicine — mirrors the
  *  popup-window pattern in printInvoice.ts (more reliable than in-tab window.print()
  *  for automation and for keeping the app's own UI unaffected by print CSS). */
@@ -137,11 +146,15 @@ export function printBarcodeLabel(data: LabelData) {
   const scale = labelScale(data.paperSize, data.customWidthMm);
   const codesHtml = [showBarcode ? renderBarcodeSvg(data.barcode, scale) : '', showQr ? renderQrSvg(data.barcode, scale) : ''].join('');
 
+  const safeBiz = escapeHtml(data.businessName);
+  const safeName = escapeHtml(data.medicineName);
+  const safeUnit = escapeHtml(data.unit);
+
   const labelHtml = `
     <div class="label">
-      <div class="biz">${data.businessName}</div>
-      <div class="name">${data.medicineName}</div>
-      <div class="mrp">${data.mrp != null ? `MRP ₹${data.mrp.toFixed(2)} / ${data.unit}` : data.unit}</div>
+      <div class="biz">${safeBiz}</div>
+      <div class="name">${safeName}</div>
+      <div class="mrp">${data.mrp != null ? `MRP ₹${data.mrp.toFixed(2)} / ${safeUnit}` : safeUnit}</div>
       <div class="codes">${codesHtml}</div>
     </div>
   `.trim();
@@ -152,7 +165,7 @@ export function printBarcodeLabel(data: LabelData) {
   if (!win) return;
 
   win.document.open();
-  win.document.write(`<!DOCTYPE html><html><head><title>${data.medicineName} — Label</title>${printCssFor(data.paperSize, data.customWidthMm, data.customHeightMm)}</head><body><div class="sheet">${sheetHtml}</div></body></html>`);
+  win.document.write(`<!DOCTYPE html><html><head><title>${safeName} — Label</title>${printCssFor(data.paperSize, data.customWidthMm, data.customHeightMm)}</head><body><div class="sheet">${sheetHtml}</div></body></html>`);
   win.document.close();
   win.focus();
 

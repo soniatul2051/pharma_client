@@ -13,6 +13,8 @@ import {
   Stethoscope,
   Wallet,
   BarChart3,
+  BookOpen,
+  BookMarked,
   ShieldCheck,
   Megaphone,
   ShieldPlus,
@@ -33,6 +35,8 @@ import {
   ShieldAlert,
   Sparkles,
   Sliders,
+  Warehouse,
+  History,
 } from 'lucide-react';
 import { Role, OptionalModule } from '@/shared/types';
 import type { FeatureKey } from '@/shared/features/featureRegistry';
@@ -72,7 +76,8 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Salesmen', key: 'salesmen', path: '/salesmen', icon: UserRoundCog, roles: MANAGEMENT_ROLES, group: 'Sales', optionalModule: OptionalModule.WHOLESALE, featureKey: 'salesman_management' },
 
   { name: 'Medicines', key: 'medicines', path: '/medicines', icon: Pill, roles: [...ALL_ROLES], group: 'Inventory', featureKey: 'medicine_management', resource: 'medicine_management' },
-  // { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory' },
+  { name: 'Inventory', key: 'inventory', path: '/inventory', icon: Warehouse, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory', featureKey: 'inventory_management', resource: 'batch_management' },
+  { name: 'Short-Book', key: 'shortBook', path: '/short-book', icon: BookMarked, roles: [...INVENTORY_ROLES, Role.PHARMACIST], group: 'Inventory', featureKey: 'inventory_management' },
   { name: 'Stock Transfers', key: 'stockTransfers', path: '/stock-transfers', icon: ArrowLeftRight, roles: INVENTORY_ROLES, group: 'Inventory', optionalModule: OptionalModule.STOCK_TRANSFERS, featureKey: 'stock_transfers', resource: 'stock_transfer_management' },
   { name: 'Stock Audits', key: 'stockAudits', path: '/stock-audits', icon: ClipboardCheck, roles: INVENTORY_ROLES, group: 'Inventory', featureKey: 'stock_audit', resource: 'batch_management' },
   { name: 'Medicine Recalls', key: 'recalls', path: '/recalls', icon: ShieldAlert, roles: INVENTORY_ROLES, group: 'Inventory', featureKey: 'medicine_recall', resource: 'batch_management' },
@@ -88,6 +93,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
 
   { name: 'Expenses', key: 'expenses', path: '/expenses', icon: Wallet, roles: FINANCE_ROLES, group: 'Finance', featureKey: 'expenses', resource: 'expense_management' },
   { name: 'Reports', key: 'reports', path: '/reports', icon: BarChart3, roles: FINANCE_ROLES, group: 'Finance', featureKey: 'accounting_ui', resource: 'report_management' },
+  { name: 'Accounting', key: 'accounting', path: '/accounting', icon: BookOpen, roles: FINANCE_ROLES, group: 'Finance', featureKey: 'accounting_ui' },
   { name: 'AI Assistant', key: 'aiAssistant', path: '/ai-assistant', icon: Sparkles, roles: [...ALL_ROLES], group: 'Finance', featureKey: 'ai_business_assistant' },
   { name: 'Compliance', key: 'compliance', path: '/compliance', icon: ShieldCheck, roles: FINANCE_ROLES, group: 'Finance', featureKey: 'compliance_management', resource: 'compliance_management' },
 
@@ -98,6 +104,7 @@ export const NAVIGATION_LINKS: NavigationLink[] = [
   { name: 'Users', key: 'users', path: '/users', icon: UserCog, roles: MANAGEMENT_ROLES, group: 'Organization', featureKey: 'user_management', resource: 'user_management' },
   { name: 'Support Tickets', key: 'support', path: '/support', icon: LifeBuoy, roles: [...ALL_ROLES], group: 'Organization', featureKey: 'support_tickets' },
   { name: 'System Admin', key: 'systemAdmin', path: '/admin', icon: DatabaseBackup, roles: [Role.OWNER, Role.SUPER_ADMIN], group: 'Organization', featureKey: 'system_admin' },
+  { name: 'Activity Log', key: 'activityLog', path: '/activity-log', icon: History, roles: MANAGEMENT_ROLES, group: 'Organization' },
   { name: 'Integration Hub', key: 'integrations', path: '/integrations', icon: Network, roles: MANAGEMENT_ROLES, group: 'Organization', optionalModule: OptionalModule.INTEGRATION_HUB, featureKey: 'integration_hub' },
   { name: 'Plans & Billing', key: 'plans', path: '/plans', icon: CreditCard, roles: [Role.OWNER], group: 'Organization', featureKey: 'subscription_management' },
   { name: 'Settings', key: 'settings', path: '/settings', icon: Settings, roles: MANAGEMENT_ROLES, group: 'Organization', featureKey: 'business_settings' },

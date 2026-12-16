@@ -53,3 +53,9 @@ export const runPayroll = (month: string, employeeId?: string) =>
 
 export const listPayrollRuns = (params: { month?: string; employeeId?: string } = {}) =>
   unwrap<PayrollRun[]>(apiClient.get('/hr/payroll', { params }));
+
+// FR-14.4: payslip PDF for one payroll run (one employee, one month).
+export const downloadPayslip = async (runId: string): Promise<Blob> => {
+  const res = await apiClient.get(`/hr/payroll/${runId}/payslip`, { responseType: 'blob' });
+  return res.data as Blob;
+};

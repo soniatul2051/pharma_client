@@ -23,7 +23,7 @@ import type { InvoiceItemInput } from '@/features/invoice/api/invoice.api';
 import * as schemeApi from '@/features/scheme/api/scheme.api';
 import * as doctorApi from '@/features/doctor/api/doctor.api';
 import * as hrApi from '@/features/hr/api/hr.api';
-import { enqueueOfflineInvoice } from '@/shared/lib/offlineQueue';
+import { enqueueOfflineInvoice, generateIdempotencyKey } from '@/shared/lib/offlineQueue';
 import { invoiceToTemplateData } from '@/features/invoice/lib/toTemplateData';
 import { printInvoiceTemplate } from '@/features/invoice/lib/printInvoice';
 import { ShareInvoiceModal } from '@/features/invoice/components/ShareInvoiceModal';
@@ -43,6 +43,8 @@ interface CartLine {
   key: string;
   medicine: Medicine;
   quantity: number;
+  unit: string;
+  unitFactor: number;
   discountPct: number;
   previewRate: number;
   prescriptionNo: string;
@@ -144,7 +146,7 @@ export const Billing: React.FC = () => {
     return scheme ? combineDiscountPct(l.discountPct, scheme.discountPct) : l.discountPct;
   };
   const lineTaxable = (l: CartLine) =>
-    round2(l.previewRate * l.quantity * (1 - effectiveDiscountPct(l) / 100));
+    round2(round2(l.previewRate * l.unitFactor) * l.quantity * (1 - effectiveDiscountPct(l) / 100));
 
   const addToCart = async (medicine: Medicine) => {
     let previewRate = 0;
@@ -162,6 +164,8 @@ export const Billing: React.FC = () => {
         key: `${medicine._id}-${Date.now()}`,
         medicine,
         quantity: 1,
+        unit: medicine.unit || 'strip',
+        unitFactor: 1,
         discountPct: 0,
         previewRate,
         prescriptionNo: '',
@@ -179,7 +183,7 @@ export const Billing: React.FC = () => {
 
   const { subtotal, discountTotal, gstTotal, preLoyaltyTotal: previewGrandTotal } = computeBillingPreview({
     lines: cart.map((l) => ({
-      rate: l.previewRate,
+      rate: round2(l.previewRate * l.unitFactor),
       quantity: l.quantity,
       discountPct: effectiveDiscountPct(l),
       gstPercent: l.medicine.gstPercent,
@@ -259,6 +263,7 @@ export const Billing: React.FC = () => {
     cart.map((l) => ({
       medicineId: l.medicine._id,
       quantity: l.quantity,
+      unit: l.unit !== (l.medicine.unit || 'strip') ? l.unit : undefined,
       discountPct: l.discountPct || undefined,
       prescriptionNo: l.prescriptionNo || undefined,
       doctorName: l.doctorName || undefined,
@@ -295,28 +300,35 @@ export const Billing: React.FC = () => {
       paymentSplits: splits,
       prescriptionRef: prescriptionRef || undefined,
       allowExpiredOverride: allowExpiredOverride || undefined,
+      allowInteractionOverride: interactionsAcknowledged || undefined,
       overrideReason: overrideReason || undefined,
       redeemLoyaltyPoints: redeemPoints || undefined,
       roundOff: roundOff || undefined,
       notes: notes || undefined,
     };
+    const idempotencyKey = generateIdempotencyKey();
     try {
       const invoice = resumingDraftId
-        ? await invoiceApi.confirmDraftInvoice(resumingDraftId, {
-            paymentSplits: splits,
-            allowExpiredOverride: allowExpiredOverride || undefined,
-            overrideReason: overrideReason || undefined,
-            redeemLoyaltyPoints: redeemPoints || undefined,
-            roundOff: roundOff || undefined,
-          })
-        : await invoiceApi.createInvoice(newSalePayload);
+        ? await invoiceApi.confirmDraftInvoice(
+            resumingDraftId,
+            {
+              paymentSplits: splits,
+              allowExpiredOverride: allowExpiredOverride || undefined,
+              allowInteractionOverride: interactionsAcknowledged || undefined,
+              overrideReason: overrideReason || undefined,
+              redeemLoyaltyPoints: redeemPoints || undefined,
+              roundOff: roundOff || undefined,
+            },
+            idempotencyKey,
+          )
+        : await invoiceApi.createInvoice(newSalePayload, idempotencyKey);
       setCompletedInvoice(invoice);
       queryClient.invalidateQueries({ queryKey: ['pos-held-bills'] });
       toast.success('Sale completed');
     } catch (err) {
       const axiosErr = err as { response?: unknown };
       if (!resumingDraftId && (!navigator.onLine || !axiosErr.response)) {
-        enqueueOfflineInvoice(newSalePayload);
+        enqueueOfflineInvoice(newSalePayload, idempotencyKey);
         setOfflineQueuedAt(new Date().toISOString());
         toast.success('No connection — sale saved offline and will sync automatically.');
       } else {
@@ -377,6 +389,8 @@ export const Billing: React.FC = () => {
             key: `${medicine._id}-${Date.now()}-${Math.random()}`,
             medicine,
             quantity: di.quantity,
+            unit: medicine.unit || 'strip',
+            unitFactor: 1,
             discountPct: di.discountPct ?? 0,
             previewRate,
             prescriptionNo: di.prescriptionNo ?? '',
@@ -726,14 +740,35 @@ export const Billing: React.FC = () => {
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-2.5 w-20">
-                            <Input
-                              type="number"
-                              min={1}
-                              value={l.quantity}
-                              onChange={(e) => updateLine(l.key, { quantity: Math.max(1, Number(e.target.value)) })}
-                              className="py-1! px-2! text-xs"
-                            />
+                          <td className="px-3 py-2.5 w-28">
+                            <div className="space-y-1">
+                              <Input
+                                type="number"
+                                min={1}
+                                value={l.quantity}
+                                onChange={(e) => updateLine(l.key, { quantity: Math.max(1, Number(e.target.value)) })}
+                                className="py-1! px-2! text-xs"
+                              />
+                              {l.medicine.unitConversions && l.medicine.unitConversions.length > 0 && (
+                                <select
+                                  value={l.unit}
+                                  onChange={(e) => {
+                                    const nextUnit = e.target.value;
+                                    const baseUnit = l.medicine.unit || 'strip';
+                                    const factor = nextUnit === baseUnit
+                                      ? 1
+                                      : (l.medicine.unitConversions?.find((u) => u.unit === nextUnit)?.factorToBase ?? 1);
+                                    updateLine(l.key, { unit: nextUnit, unitFactor: factor });
+                                  }}
+                                  className="w-full rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] text-slate-700"
+                                >
+                                  <option value={l.medicine.unit || 'strip'}>{l.medicine.unit || 'strip'}</option>
+                                  {l.medicine.unitConversions.map((u) => (
+                                    <option key={u.unit} value={u.unit}>{u.unit}</option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
                           </td>
                           <td className="px-3 py-2.5 w-20">
                             <Input
@@ -745,7 +780,7 @@ export const Billing: React.FC = () => {
                               className="py-1! px-2! text-xs"
                             />
                           </td>
-                          <td className="px-3 py-2.5 text-slate-600">{currency(l.previewRate)}</td>
+                          <td className="px-3 py-2.5 text-slate-600">{currency(round2(l.previewRate * l.unitFactor))}</td>
                           <td className="px-3 py-2.5 font-semibold text-slate-700">{currency(lineTaxable(l) * (1 + l.medicine.gstPercent / 100))}</td>
                           <td className="px-3 py-2.5 text-right">
                             <button onClick={() => removeLine(l.key)} className="text-slate-400 hover:text-rose-600">
