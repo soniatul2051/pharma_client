@@ -33,6 +33,8 @@ export interface NearExpiryDashboard {
     days180: NearExpiryBucket;
   };
   rows: NearExpiryRow[];
+  /** More batches match than are listed (soonest 500 shown); the buckets and the export cover all. */
+  truncated?: boolean;
 }
 
 export interface ExpiryReturnRecord {

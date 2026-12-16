@@ -247,6 +247,12 @@ export const ExpiryReturns: React.FC = () => {
             </div>
           )}
 
+          {nearExpiry?.truncated && (
+            <p className="text-xs text-amber-600">
+              Showing the {nearExpiry.rows.length} soonest-expiring batches. The totals above and the Excel / CSV export include all of them.
+            </p>
+          )}
+
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             {nearLoading ? (
               <div className="p-10 text-center text-sm text-slate-400">Loading…</div>
