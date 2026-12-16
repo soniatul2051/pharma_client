@@ -46,3 +46,55 @@ export const searchArchive = (q: string) =>
   unwrap<{ invoices: ArchiveEntry[]; creditNotes: ArchiveEntry[]; purchaseBills: ArchiveEntry[] }>(
     apiClient.get('/compliance/archive/search', { params: { q } }),
   );
+
+// PI-20 / FR-13.5: Schedule H / H1 / X / narcotic sale register.
+export type RegisterSchedule = 'H' | 'H1' | 'X' | 'NARCOTIC';
+
+export interface ScheduleRegisterRow {
+  date: string;
+  invoiceId: string;
+  invNo: string;
+  branchName: string;
+  patientName: string;
+  patientPhone?: string;
+  doctorName?: string;
+  prescriptionNo?: string;
+  medicineName: string;
+  scheduleType: RegisterSchedule;
+  batchNo: string;
+  expiryDate?: string;
+  quantity: number;
+  returnedQuantity: number;
+  unit?: string;
+  soldBy: string;
+}
+
+export interface ScheduleRegister {
+  business: { name: string; drugLicenseNo?: string; gstin?: string };
+  branch?: { name: string; drugLicenseNo?: string };
+  from: string;
+  to: string;
+  schedules: RegisterSchedule[];
+  rows: ScheduleRegisterRow[];
+  truncated: boolean;
+}
+
+export interface ScheduleRegisterParams {
+  from?: string;
+  to?: string;
+  branchId?: string;
+  schedules?: string;
+}
+
+export const getScheduleRegister = (params: ScheduleRegisterParams) =>
+  unwrap<ScheduleRegister>(apiClient.get('/compliance/schedule-register', { params }));
+
+export type RegisterExportFormat = 'xlsx' | 'csv' | 'pdf';
+
+export const exportScheduleRegister = async (params: ScheduleRegisterParams, format: RegisterExportFormat) => {
+  const res = await apiClient.get('/compliance/schedule-register/export', {
+    params: { ...params, format },
+    responseType: 'blob',
+  });
+  return res.data as Blob;
+};
