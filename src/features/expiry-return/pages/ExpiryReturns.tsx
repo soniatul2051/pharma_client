@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, RotateCcw, Trash2, Check, Truck, FileCheck2, Coins, FileSpreadsheet, FileText, FileType } from 'lucide-react';
+import { CalendarClock, RotateCcw, Trash2, Check, Truck, FileCheck2, Coins, FileSpreadsheet, FileText, FileType, Sparkles, RefreshCw } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { Button } from '@/shared/ui/Button';
 import { Badge } from '@/shared/ui/Badge';
-import { Select } from '@/shared/ui/Field';
+import { FormField, Input, Select } from '@/shared/ui/Field';
+import { Modal } from '@/shared/ui/Modal';
 import { ExportMenu, downloadBlob } from '@/shared/ui/ExportMenu';
 import { EmptyState } from '@/shared/ui/EmptyState';
 import { useSessionStore } from '@/features/auth/store/sessionStore';
@@ -20,6 +21,12 @@ export const ExpiryReturns: React.FC = () => {
   const [tab, setTab] = useState<Tab>('near-expiry');
   const [days, setDays] = useState<number>(90);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  // Credit-note form: the supplier's real note number and amount. A note for
+  // less than cost is booked as a loss, so the amount must be what they sent.
+  const [cnFor, setCnFor] = useState<expiryApi.ExpiryReturnRecord | null>(null);
+  const [cnNo, setCnNo] = useState('');
+  const [cnAmount, setCnAmount] = useState('');
 
   const { data: nearExpiry, isLoading: nearLoading, refetch: refetchNear } = useQuery({
     queryKey: ['near-expiry-dashboard', activeBranchId, days],
@@ -98,21 +105,68 @@ export const ExpiryReturns: React.FC = () => {
     }
   };
 
-  const handleRecordCnAndSettle = async (r: expiryApi.ExpiryReturnRecord) => {
-    setBusyId(r._id);
+  const openCreditNote = (r: expiryApi.ExpiryReturnRecord) => {
+    setCnFor(r);
+    setCnNo('');
+    setCnAmount(String(r.totalValue));
+  };
+
+  const handleRecordCnAndSettle = async () => {
+    if (!cnFor) return;
+    const amount = Number(cnAmount);
+    if (!cnNo.trim() || !Number.isFinite(amount) || amount < 0) {
+      toast.error('Enter the credit note number and amount.');
+      return;
+    }
+    setBusyId(cnFor._id);
     try {
-      const cnNo = `CN-${r.returnNumber}`;
-      await expiryApi.recordCreditNote(r._id, {
-        creditNoteNo: cnNo,
-        creditNoteAmount: r.totalValue,
-      });
-      await expiryApi.settleExpiryReturn(r._id, r.totalValue);
-      toast.success(`Credit note ${cnNo} recorded & settled against supplier payable`);
+      await expiryApi.recordCreditNote(cnFor._id, { creditNoteNo: cnNo.trim(), creditNoteAmount: amount });
+      if (amount > 0) await expiryApi.settleExpiryReturn(cnFor._id, amount);
+      const short = Math.round((cnFor.totalValue - amount) * 100) / 100;
+      toast.success(
+        short > 0
+          ? `Credit note recorded. ${currency(short)} below cost was booked as a loss.`
+          : 'Credit note recorded and settled against the supplier payable.',
+      );
+      setCnFor(null);
       refetchReturns();
     } catch (err) {
-      toast.error(apiErrorMessage(err, 'Could not settle credit note.'));
+      toast.error(apiErrorMessage(err, 'Could not record the credit note.'));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleSettleRemainder = async (r: expiryApi.ExpiryReturnRecord) => {
+    const remaining = Math.round(((r.creditNoteAmount ?? r.totalValue) - r.settledAmount) * 100) / 100;
+    if (remaining <= 0) return;
+    setBusyId(r._id);
+    try {
+      await expiryApi.settleExpiryReturn(r._id, remaining);
+      toast.success('Credit note settled');
+      refetchReturns();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not settle the credit note.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRefreshDrafts = async () => {
+    setDrafting(true);
+    try {
+      const res = await expiryApi.runAutoDraft();
+      toast.success(
+        res.drafts
+          ? `${res.drafts} draft return(s), ${res.lines} batch line(s), ${currency(res.value)} at cost`
+          : 'No stock is inside a supplier return window right now.',
+      );
+      setTab('returns');
+      refetchReturns();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not refresh the drafts.'));
+    } finally {
+      setDrafting(false);
     }
   };
 
@@ -143,6 +197,9 @@ export const ExpiryReturns: React.FC = () => {
                 downloadBlob(blob, `near-expiry-${days}d.${fmt === 'excel' ? 'xlsx' : fmt}`);
               }}
             />
+            <Button variant="secondary" icon={RefreshCw} loading={drafting} onClick={handleRefreshDrafts}>
+              Draft supplier returns
+            </Button>
           </div>
         }
       />
@@ -273,7 +330,14 @@ export const ExpiryReturns: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {returns.docs.map((r) => (
                     <tr key={r._id}>
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">{r.returnNumber}</td>
+                      <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700">
+                        {r.returnNumber}
+                        {r.autoGenerated && r.status === 'draft' && (
+                          <span title={r.notes} className="ml-1.5 inline-flex items-center gap-0.5 font-sans text-[10px] font-semibold text-indigo-600">
+                            <Sparkles className="h-3 w-3" /> Auto
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-xs text-slate-600">
                         {typeof r.supplierId === 'string' ? r.supplierId : r.supplierId?.name}
                       </td>
@@ -297,7 +361,10 @@ export const ExpiryReturns: React.FC = () => {
                             <Button size="sm" variant="secondary" icon={FileCheck2} loading={busyId === r._id} onClick={() => handleAction(r._id, 'supplier-received')}>Supplier Received</Button>
                           )}
                           {(r.status === 'supplier_received' || r.status === 'dispatched') && (
-                            <Button size="sm" icon={Coins} loading={busyId === r._id} onClick={() => handleRecordCnAndSettle(r)}>Record CN & Settle</Button>
+                            <Button size="sm" icon={Coins} loading={busyId === r._id} onClick={() => openCreditNote(r)}>Record Credit Note</Button>
+                          )}
+                          {r.status === 'credit_note_received' && (
+                            <Button size="sm" icon={Coins} loading={busyId === r._id} onClick={() => handleSettleRemainder(r)}>Settle</Button>
                           )}
                         </div>
                       </td>
@@ -346,6 +413,32 @@ export const ExpiryReturns: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {cnFor && (
+        <Modal
+          title={`Credit note for ${cnFor.returnNumber}`}
+          onClose={() => setCnFor(null)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCnFor(null)}>Cancel</Button>
+              <Button icon={Coins} loading={busyId === cnFor._id} onClick={handleRecordCnAndSettle}>Record & Settle</Button>
+            </div>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+              Stock returned at cost: <span className="font-semibold text-slate-700">{currency(cnFor.totalValue)}</span>. If the
+              supplier credits less, the difference is booked as a loss; more, as a gain.
+            </p>
+            <FormField label="Credit note number" required>
+              <Input value={cnNo} onChange={(e) => setCnNo(e.target.value)} placeholder="As printed on the supplier's note" autoFocus />
+            </FormField>
+            <FormField label="Credit note amount (₹)" required>
+              <Input type="number" min={0} step="0.01" value={cnAmount} onChange={(e) => setCnAmount(e.target.value)} />
+            </FormField>
+          </div>
+        </Modal>
       )}
     </div>
   );

@@ -90,6 +90,42 @@ export interface MoversReport {
 export const getMoversReport = (params: { from?: string; to?: string; branchId?: string }) =>
   unwrap<MoversReport>(apiClient.get('/reports/movers', { params }));
 
+export interface DeadStockRow {
+  batchId: string;
+  medicineId: string;
+  medicineName: string;
+  batchNo: string;
+  branchId: string;
+  branchName: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  quantity: number;
+  purchasePrice: number;
+  stockValue: number;
+  expiryDate: string;
+  daysToExpiry: number;
+  receivedAt: string;
+  lastSoldAt: string | null;
+  idleDays: number;
+}
+
+export interface DeadStockReport {
+  days: number;
+  asOf: string;
+  totals: { batches: number; quantity: number; value: number };
+  rows: DeadStockRow[];
+  truncated: boolean;
+}
+
+/** Batches with stock that have not sold in `days` days (and are at least that old). */
+export const getDeadStockReport = (params: { days?: number; branchId?: string }) =>
+  unwrap<DeadStockReport>(apiClient.get('/reports/dead-stock', { params }));
+
+export const exportDeadStockReport = async (params: { days?: number; branchId?: string }, format: 'xlsx' | 'csv' | 'pdf') => {
+  const res = await apiClient.get('/reports/dead-stock/export', { params: { ...params, format }, responseType: 'blob' });
+  return res.data as Blob;
+};
+
 export interface BranchPerformance {
   period: { from: string; to: string };
   branches: { branchId: string; branchName: string; revenue: number; grossProfit: number; invoices: number; avgBillValue: number }[];

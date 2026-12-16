@@ -21,6 +21,7 @@ import {
   FileType,
   FileCode2,
   Download,
+  PackageX,
 } from 'lucide-react';
 import { PageHeader } from '@/shared/ui/PageHeader';
 import { FormField, Input, Select } from '@/shared/ui/Field';
@@ -44,7 +45,7 @@ const PL_EXPORT_FORMATS: ExportMenuOption<PLExportFormat>[] = [
 
 const currency = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
-type Tab = 'pl' | 'sales' | 'purchases' | 'stock' | 'movers' | 'branches';
+type Tab = 'pl' | 'sales' | 'purchases' | 'stock' | 'movers' | 'dead' | 'branches';
 
 const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
   { key: 'pl', label: 'Profit & Loss', icon: FileText },
@@ -52,6 +53,7 @@ const TABS: { key: Tab; label: string; icon: typeof FileText }[] = [
   { key: 'purchases', label: 'Purchases', icon: Truck },
   { key: 'stock', label: 'Stock', icon: Package },
   { key: 'movers', label: 'Fast / Slow Movers', icon: BarChart3 },
+  { key: 'dead', label: 'Dead Stock', icon: PackageX },
   { key: 'branches', label: 'Branch Performance', icon: Building2 },
 ];
 
@@ -160,13 +162,21 @@ export const Reports: React.FC = () => {
     enabled: tab === 'movers',
   });
 
+  // Dead stock looks back a fixed number of days from today, not at the date range.
+  const [deadDays, setDeadDays] = useState(90);
+  const { data: dead, isLoading: deadLoading } = useQuery({
+    queryKey: ['dead-stock-report', branchId, deadDays],
+    queryFn: () => reportApi.getDeadStockReport({ branchId, days: deadDays }),
+    enabled: tab === 'dead',
+  });
+
   const { data: branchPerf, isLoading: branchPerfLoading } = useQuery({
     queryKey: ['branch-performance', appliedRange],
     queryFn: () => reportApi.getBranchPerformance(rangeParams),
     enabled: tab === 'branches',
   });
 
-  const showsDateRange = tab !== 'stock';
+  const showsDateRange = tab !== 'stock' && tab !== 'dead';
   const showsBranchFilter = tab !== 'branches';
 
   const handleExportPL = async (format: PLExportFormat) => {
@@ -219,6 +229,26 @@ export const Reports: React.FC = () => {
                 ...movers.fastMovers.map((r) => ['Fast Mover', r.medicineName, r.qty, r.currentStock]),
                 ...movers.slowMovers.map((r) => ['Slow Mover', r.medicineName, r.qty, r.currentStock]),
                 ...movers.deadStock.map((r) => ['Dead Stock', r.medicineName, 0, r.currentStock]),
+              ]),
+            }
+          : null;
+      case 'dead':
+        return dead
+          ? {
+              filename: `dead-stock-${dead.days}d.csv`,
+              csv: toCsv([
+                ['Medicine', 'Batch', 'Branch', 'Supplier', 'Qty', 'Value at Cost', 'Expiry', 'Last Sold', 'Idle Days'],
+                ...dead.rows.map((r) => [
+                  r.medicineName,
+                  r.batchNo,
+                  r.branchName,
+                  r.supplierName ?? '',
+                  r.quantity,
+                  r.stockValue,
+                  r.expiryDate.slice(0, 10),
+                  r.lastSoldAt ? r.lastSoldAt.slice(0, 10) : 'Never',
+                  r.idleDays,
+                ]),
               ]),
             }
           : null;
@@ -490,7 +520,7 @@ export const Reports: React.FC = () => {
 
             <div>
               <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Dead Stock — in stock, zero sales this period
+                Not sold this period — see the Dead Stock tab for batch detail and value
               </h3>
               <SimpleTable
                 columns={[
@@ -505,6 +535,69 @@ export const Reports: React.FC = () => {
             </div>
           </>
         ))}
+
+      {tab === 'dead' && (
+        <>
+          <div className="flex items-end gap-3 flex-wrap">
+            <FormField label="No sales in the last">
+              <Select value={String(deadDays)} onChange={(e) => setDeadDays(Number(e.target.value))} className="w-40">
+                <option value="30">30 days</option>
+                <option value="60">60 days</option>
+                <option value="90">90 days</option>
+                <option value="180">180 days</option>
+                <option value="365">365 days</option>
+              </Select>
+            </FormField>
+            <p className="text-xs text-slate-400 pb-2.5">
+              Batches in stock for at least that long with no sale in that time. Return them, transfer them, or discount them.
+            </p>
+          </div>
+          {deadLoading || !dead ? (
+            <div className="text-sm text-slate-400 text-center py-10">Loading…</div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <KpiCard icon={PackageX} chipClass="bg-rose-50 text-rose-600" value={String(dead.totals.batches)} label="Dead Batches" sub={`No sale in ${dead.days} days`} />
+                <KpiCard icon={Boxes} chipClass="bg-slate-100 text-slate-600" value={dead.totals.quantity.toLocaleString('en-IN')} label="Units" sub="On hand" />
+                <KpiCard icon={IndianRupee} chipClass="bg-amber-50 text-amber-600" value={currency(dead.totals.value)} label="Value at Cost" sub="Capital tied up" />
+              </div>
+              {dead.truncated && (
+                <p className="text-xs text-amber-600">Showing the {dead.rows.length} most valuable batches; the totals above cover all of them.</p>
+              )}
+              <SimpleTable
+                columns={[
+                  {
+                    header: 'Medicine',
+                    render: (r) => (
+                      <div>
+                        <div className="font-semibold text-slate-700">{r.medicineName}</div>
+                        <div className="text-[11px] text-slate-400">Batch {r.batchNo} · {r.branchName}</div>
+                      </div>
+                    ),
+                  },
+                  { header: 'Supplier', render: (r) => r.supplierName ?? '—' },
+                  { header: 'Qty', render: (r) => r.quantity, align: 'right' },
+                  { header: 'Value', render: (r) => currency(r.stockValue), align: 'right' },
+                  {
+                    header: 'Expiry',
+                    render: (r) => (
+                      <span className={r.daysToExpiry < 0 ? 'text-rose-600' : r.daysToExpiry <= 90 ? 'text-amber-600' : ''}>
+                        {new Date(r.expiryDate).toLocaleDateString()}
+                      </span>
+                    ),
+                  },
+                  { header: 'Last Sold', render: (r) => (r.lastSoldAt ? new Date(r.lastSoldAt).toLocaleDateString() : 'Never') },
+                  { header: 'Idle', render: (r) => `${r.idleDays} d`, align: 'right' },
+                ]}
+                rows={dead.rows}
+                rowKey={(r) => r.batchId}
+                emptyTitle="No dead stock"
+                emptyMessage="Every batch on hand sold at least once in this period."
+              />
+            </>
+          )}
+        </>
+      )}
 
       {tab === 'branches' && (
         <>
